@@ -178,6 +178,148 @@ func recalculate_highest_tile() -> int:
 	return highest_tile
 
 
+func is_row_empty(row: int) -> bool:
+	if row < 0 or row >= GRID_SIZE:
+		return true
+	for c in range(GRID_SIZE):
+		if grid[row][c] != null:
+			return false
+	return true
+
+
+func is_col_empty(col: int) -> bool:
+	if col < 0 or col >= GRID_SIZE:
+		return true
+	for r in range(GRID_SIZE):
+		if grid[r][col] != null:
+			return false
+	return true
+
+
+func swap_rows(row_a: int, row_b: int) -> Dictionary:
+	if row_a < 0 or row_a >= GRID_SIZE or row_b < 0 or row_b >= GRID_SIZE:
+		return {"applied": false, "movements": []}
+	if row_a == row_b:
+		return {"applied": false, "movements": []}
+	if is_row_empty(row_a) and is_row_empty(row_b):
+		return {"applied": false, "movements": []}
+
+	var movements: Array[Dictionary] = []
+	for c in range(GRID_SIZE):
+		var tile_a := grid[row_a][c] as BoardTile
+		var tile_b := grid[row_b][c] as BoardTile
+		grid[row_a][c] = tile_b
+		grid[row_b][c] = tile_a
+
+		if tile_a != null:
+			tile_a.row = row_b
+			tile_a.col = c
+			movements.append({
+				"tile_id": tile_a.id,
+				"from": Vector2i(c, row_a),
+				"to": Vector2i(c, row_b),
+				"value": tile_a.value,
+			})
+		if tile_b != null:
+			tile_b.row = row_a
+			tile_b.col = c
+			movements.append({
+				"tile_id": tile_b.id,
+				"from": Vector2i(c, row_b),
+				"to": Vector2i(c, row_a),
+				"value": tile_b.value,
+			})
+
+	return {"applied": true, "movements": movements}
+
+
+func delete_tiles_with_value(target_value: int, spawn_if_empty: bool = true) -> Dictionary:
+	if target_value <= 0:
+		return {"applied": false, "removed_ids": [], "spawned_tile": null}
+
+	var removed_ids: Array[int] = []
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var tile := grid[r][c] as BoardTile
+			if tile != null and tile.value == target_value:
+				removed_ids.append(tile.id)
+				grid[r][c] = null
+
+	if removed_ids.is_empty():
+		return {"applied": false, "removed_ids": [], "spawned_tile": null}
+
+	var spawned: BoardTile = null
+	if spawn_if_empty and get_all_tiles().is_empty():
+		spawned = spawn_random_tile()
+
+	recalculate_highest_tile()
+	return {"applied": true, "removed_ids": removed_ids, "spawned_tile": spawned}
+
+
+func delete_row(row: int, spawn_if_empty: bool = true) -> Dictionary:
+	if row < 0 or row >= GRID_SIZE or is_row_empty(row):
+		return {"applied": false, "removed_ids": [], "spawned_tile": null}
+
+	var removed_ids: Array[int] = []
+	for c in range(GRID_SIZE):
+		var tile := grid[row][c] as BoardTile
+		if tile != null:
+			removed_ids.append(tile.id)
+			grid[row][c] = null
+
+	var spawned: BoardTile = null
+	if spawn_if_empty and get_all_tiles().is_empty():
+		spawned = spawn_random_tile()
+
+	recalculate_highest_tile()
+	return {"applied": true, "removed_ids": removed_ids, "spawned_tile": spawned}
+
+
+func delete_col(col: int, spawn_if_empty: bool = true) -> Dictionary:
+	if col < 0 or col >= GRID_SIZE or is_col_empty(col):
+		return {"applied": false, "removed_ids": [], "spawned_tile": null}
+
+	var removed_ids: Array[int] = []
+	for r in range(GRID_SIZE):
+		var tile := grid[r][col] as BoardTile
+		if tile != null:
+			removed_ids.append(tile.id)
+			grid[r][col] = null
+
+	var spawned: BoardTile = null
+	if spawn_if_empty and get_all_tiles().is_empty():
+		spawned = spawn_random_tile()
+
+	recalculate_highest_tile()
+	return {"applied": true, "removed_ids": removed_ids, "spawned_tile": spawned}
+
+
+func move_tile_to_empty(from_row: int, from_col: int, to_row: int, to_col: int) -> Dictionary:
+	if not is_valid_cell(from_row, from_col) or not is_valid_cell(to_row, to_col):
+		return {"applied": false, "movement": {}}
+	if from_row == to_row and from_col == to_col:
+		return {"applied": false, "movement": {}}
+
+	var tile := grid[from_row][from_col] as BoardTile
+	if tile == null or grid[to_row][to_col] != null:
+		return {"applied": false, "movement": {}}
+
+	grid[from_row][from_col] = null
+	tile.row = to_row
+	tile.col = to_col
+	grid[to_row][to_col] = tile
+
+	return {
+		"applied": true,
+		"movement": {
+			"tile_id": tile.id,
+			"from": Vector2i(from_col, from_row),
+			"to": Vector2i(to_col, to_row),
+			"value": tile.value,
+		},
+	}
+
+
 func get_values_matrix() -> Array:
 	var matrix: Array = []
 	for r in range(GRID_SIZE):
