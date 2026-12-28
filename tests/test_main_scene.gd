@@ -91,6 +91,39 @@ func _run_tests() -> void:
 	_assert(board_view.get_tile_node_count() == 2, "start_new_game should render 2 fresh tiles")
 	_assert(score_label.text == "0", "start_new_game should reset score HUD to '0'")
 
+	# Verify real ScreenTouch + ScreenDrag swipe pipeline moves tiles.
+	main.board.set_seed(9)
+	main.board.load_values_matrix([
+		[0, 0, 2, 2],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	board_view.sync_from_model(main.board, false)
+	var board_center := board_view.get_global_transform_with_canvas() * (board_view.size * 0.5)
+
+	var touch_down := InputEventScreenTouch.new()
+	touch_down.index = 0
+	touch_down.pressed = true
+	touch_down.position = board_center
+	root.push_input(touch_down)
+
+	var drag_left := InputEventScreenDrag.new()
+	drag_left.index = 0
+	drag_left.position = board_center + Vector2(-120.0, 0.0)
+	drag_left.relative = Vector2(-120.0, 0.0)
+	root.push_input(drag_left)
+
+	var touch_up := InputEventScreenTouch.new()
+	touch_up.index = 0
+	touch_up.pressed = false
+	touch_up.position = board_center + Vector2(-120.0, 0.0)
+	root.push_input(touch_up)
+
+	await process_frame
+	_assert(main.board.score == 4, "Touch swipe LEFT should merge [0,0,2,2] into score 4")
+	_assert(main.board.get_tile(0, 0) != null and main.board.get_tile(0, 0).value == 4, "Touch swipe LEFT should place 4 at (0,0)")
+
 	main.queue_free()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)

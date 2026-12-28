@@ -18,7 +18,7 @@ const CELL_SIZE := (BOARD_SIZE - PADDING * 2.0 - GAP * (GRID_SIZE - 1)) / float(
 const SLIDE_DURATION := 0.11
 const POWERUP_MOVE_DURATION := 0.18
 const DELETE_DURATION := 0.16
-const SWIPE_THRESHOLD := 48.0
+const SWIPE_THRESHOLD := 36.0
 
 var input_enabled: bool = true
 var is_targeting_mode: bool = false
@@ -237,35 +237,21 @@ func get_tile_node_count() -> int:
 	return _tile_nodes.size()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled:
+func _input(event: InputEvent) -> void:
+	if not input_enabled or not is_visible_in_tree():
 		return
 
-	if event is InputEventKey:
-		if is_targeting_mode:
-			return
-		var key_event := event as InputEventKey
-		if key_event.pressed and not key_event.echo:
-			match key_event.keycode:
-				KEY_UP, KEY_W:
-					get_viewport().set_input_as_handled()
-					move_requested.emit(BoardModel.Direction.UP)
-				KEY_DOWN, KEY_S:
-					get_viewport().set_input_as_handled()
-					move_requested.emit(BoardModel.Direction.DOWN)
-				KEY_LEFT, KEY_A:
-					get_viewport().set_input_as_handled()
-					move_requested.emit(BoardModel.Direction.LEFT)
-				KEY_RIGHT, KEY_D:
-					get_viewport().set_input_as_handled()
-					move_requested.emit(BoardModel.Direction.RIGHT)
-		return
-
-	# Uses ScreenTouch/ScreenDrag for both mobile touch and mouse (via emulate_touch_from_mouse).
+	# Handle touch & swipe in _input() so full-screen Control layouts never
+	# swallow InputEventScreenTouch/Drag on Android before BoardView sees them.
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
+		if touch.canceled:
+			if _touch_active and touch.index == _touch_index:
+				_reset_touch()
+			return
+
 		if touch.pressed:
-			if not _touch_active:
+			if not _touch_active and not _is_over_interactive_button(touch.position):
 				_touch_active = true
 				_touch_index = touch.index
 				_touch_start_pos = touch.position
@@ -286,9 +272,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					var cell := get_cell_from_local_pos(local_pos)
 					if cell.x >= 0 and cell.y >= 0:
 						cell_clicked.emit(cell.y, cell.x)
-			_touch_active = false
-			_touch_index = -1
-			_swipe_consumed = false
+			_reset_touch()
 		return
 
 	if event is InputEventScreenDrag:
@@ -299,7 +283,62 @@ func _unhandled_input(event: InputEvent) -> void:
 			var delta := drag.position - _touch_start_pos
 			if delta.length() >= SWIPE_THRESHOLD:
 				_swipe_consumed = true
+				get_viewport().set_input_as_handled()
 				_emit_swipe_direction(delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled or not is_visible_in_tree():
+		return
+
+	if event is InputEventKey:
+		if is_targeting_mode:
+			return
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo:
+			match key_event.keycode:
+				KEY_UP, KEY_W:
+					get_viewport().set_input_as_handled()
+					move_requested.emit(BoardModel.Direction.UP)
+				KEY_DOWN, KEY_S:
+					get_viewport().set_input_as_handled()
+					move_requested.emit(BoardModel.Direction.DOWN)
+				KEY_LEFT, KEY_A:
+					get_viewport().set_input_as_handled()
+					move_requested.emit(BoardModel.Direction.LEFT)
+				KEY_RIGHT, KEY_D:
+					get_viewport().set_input_as_handled()
+					move_requested.emit(BoardModel.Direction.RIGHT)
+
+
+func _reset_touch() -> void:
+	_touch_active = false
+	_touch_index = -1
+	_swipe_consumed = false
+
+
+func _is_over_interactive_button(viewport_pos: Vector2) -> bool:
+	var root_node := get_tree().current_scene
+	if root_node == null:
+		root_node = get_parent()
+	return _find_button_at_point(root_node, viewport_pos)
+
+
+func _find_button_at_point(node: Node, viewport_pos: Vector2) -> bool:
+	if node is Control:
+		var ctrl := node as Control
+		if not ctrl.is_visible_in_tree():
+			return false
+		if ctrl is BaseButton:
+			var btn := ctrl as BaseButton
+			if not btn.disabled:
+				var local_pos := btn.get_global_transform_with_canvas().affine_inverse() * viewport_pos
+				if Rect2(Vector2.ZERO, btn.size).has_point(local_pos):
+					return true
+	for child in node.get_children():
+		if _find_button_at_point(child, viewport_pos):
+			return true
+	return false
 
 
 func _emit_swipe_direction(delta: Vector2) -> void:
