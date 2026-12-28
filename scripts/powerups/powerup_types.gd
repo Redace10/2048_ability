@@ -43,11 +43,11 @@ const BUTTON_LABELS := {
 }
 
 const ACCENT_COLORS := {
-	Type.UNDO: Color("#38bdf8"),
-	Type.SWAP_ROWS: Color("#a855f7"),
-	Type.DELETE_VALUE: Color("#f43f5e"),
-	Type.DELETE_ROW_COL: Color("#fb923c"),
-	Type.MOVE_TILE: Color("#34d399"),
+	Type.UNDO: Color("#2e86ab"),
+	Type.SWAP_ROWS: Color("#8e4a7c"),
+	Type.DELETE_VALUE: Color("#d94e5a"),
+	Type.DELETE_ROW_COL: Color("#df7a3b"),
+	Type.MOVE_TILE: Color("#3d9970"),
 }
 
 

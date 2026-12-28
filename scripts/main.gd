@@ -433,14 +433,14 @@ func _refresh_powerup_ui() -> void:
 
 func _apply_overlay_styles() -> void:
 	var overlay_style := TileTheme.make_rounded_style(
-		Color(0.0588235, 0.0901961, 0.164706, 0.88),
+		Color(0.992157, 0.964706, 0.933333, 0.90),
 		24,
 		3,
-		Color(0.219608, 0.741176, 0.972549, 0.45)
+		TileTheme.COLOR_BOARD_BORDER
 	)
 	_game_over_overlay.add_theme_stylebox_override("panel", overlay_style)
 
-	_retry_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_BG, Color("#1e40af"), 16, 6))
-	_retry_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_HOVER, Color("#1d4ed8"), 16, 6))
-	_retry_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_PRESSED, Color("#1e3a8a"), 16, 2))
-	_retry_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_HOVER, Color("#93c5fd"), 16, 6))
+	_retry_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_BG, Color("#b34a34"), 16, 6))
+	_retry_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_HOVER, Color("#c45840"), 16, 6))
+	_retry_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_PRESSED, Color("#963b28"), 16, 2))
+	_retry_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_HOVER, Color("#b34a34"), 16, 6))

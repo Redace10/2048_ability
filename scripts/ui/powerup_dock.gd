@@ -17,7 +17,7 @@ var _buttons: Dictionary = {} # PowerupTypes.Type -> Button
 func _ready() -> void:
 	add_theme_stylebox_override(
 		"panel",
-		TileTheme.make_rounded_style(TileTheme.COLOR_DOCK_BG, 22, 2, TileTheme.COLOR_BOARD_BORDER)
+		TileTheme.make_rounded_style(TileTheme.COLOR_DOCK_BG, 22, 2, TileTheme.COLOR_CARD_BORDER)
 	)
 	_style_cancel_button()
 	_cancel_button.pressed.connect(func() -> void: cancel_pressed.emit())
@@ -77,38 +77,39 @@ func _build_powerup_buttons() -> void:
 
 func _apply_button_style(btn: Button, p_type: PowerupTypes.Type, is_active: bool) -> void:
 	var accent := PowerupTypes.get_accent_color(p_type)
+	var warm_white := Color("#fffaf5")
 	var base_color := accent if is_active else Color(
-		lerpf(TileTheme.COLOR_CARD_BG.r, accent.r, 0.16),
-		lerpf(TileTheme.COLOR_CARD_BG.g, accent.g, 0.16),
-		lerpf(TileTheme.COLOR_CARD_BG.b, accent.b, 0.16),
+		lerpf(warm_white.r, accent.r, 0.12),
+		lerpf(warm_white.g, accent.g, 0.12),
+		lerpf(warm_white.b, accent.b, 0.12),
 		1.0
 	)
-	var hover_color := accent.lightened(0.10) if is_active else Color(
-		lerpf(TileTheme.COLOR_CARD_BG.r, accent.r, 0.32),
-		lerpf(TileTheme.COLOR_CARD_BG.g, accent.g, 0.32),
-		lerpf(TileTheme.COLOR_CARD_BG.b, accent.b, 0.32),
+	var hover_color := accent.lightened(0.08) if is_active else Color(
+		lerpf(warm_white.r, accent.r, 0.24),
+		lerpf(warm_white.g, accent.g, 0.24),
+		lerpf(warm_white.b, accent.b, 0.24),
 		1.0
 	)
-	var pressed_color := accent.darkened(0.18)
-	var disabled_color := Color("#162033")
+	var pressed_color := accent.darkened(0.14)
+	var disabled_color := Color("#ebdace")
 
-	var border_normal := Color.WHITE if is_active else accent
-	var border_hover := Color.WHITE if is_active else accent.lightened(0.2)
-	var text_col := TileTheme.COLOR_TEXT_DARK if is_active else TileTheme.COLOR_TEXT_LIGHT
+	var border_normal := accent.darkened(0.25) if is_active else accent
+	var border_hover := accent.darkened(0.20) if is_active else accent.darkened(0.12)
+	var text_col := TileTheme.COLOR_TEXT_LIGHT if is_active else TileTheme.COLOR_TEXT_DARK
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", text_col)
 	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
-	btn.add_theme_color_override("font_disabled_color", Color(0.580392, 0.639216, 0.721569, 0.42))
+	btn.add_theme_color_override("font_disabled_color", Color(0.478431, 0.372549, 0.380392, 0.45))
 
 	btn.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(base_color, border_normal, 16, 6))
 	btn.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(hover_color, border_hover, 16, 6))
-	btn.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(pressed_color, accent, 16, 2))
+	btn.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(pressed_color, accent.darkened(0.30), 16, 2))
 	btn.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(hover_color, border_hover, 16, 6))
-	btn.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(disabled_color, 16, 2, Color("#243247")))
+	btn.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(disabled_color, 16, 2, Color("#dcc7b8")))
 
 
 func _style_cancel_button() -> void:
-	_cancel_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(Color("#e11d48"), Color("#9f1239"), 12, 4))
-	_cancel_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#f43f5e"), Color("#be123c"), 12, 4))
-	_cancel_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#be123c"), Color("#881337"), 12, 2))
-	_cancel_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#f43f5e"), Color("#fda4af"), 12, 4))
+	_cancel_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(Color("#d94e5a"), Color("#a3303b"), 12, 4))
+	_cancel_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#e6626d"), Color("#b83945"), 12, 4))
+	_cancel_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#b83945"), Color("#87242e"), 12, 2))
+	_cancel_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#e6626d"), Color("#a3303b"), 12, 4))
