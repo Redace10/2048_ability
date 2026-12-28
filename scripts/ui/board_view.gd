@@ -46,7 +46,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(BOARD_SIZE, BOARD_SIZE)
 	_board_panel.add_theme_stylebox_override(
 		"panel",
-		TileTheme.make_rounded_style(TileTheme.COLOR_BOARD_BG, 20)
+		TileTheme.make_rounded_style(TileTheme.COLOR_BOARD_BG, 24, 3, TileTheme.COLOR_BOARD_BORDER)
 	)
 	_build_empty_cells()
 	_build_line_selectors()
@@ -314,7 +314,12 @@ func _build_empty_cells() -> void:
 		child.queue_free()
 	_cell_panels.clear()
 
-	var empty_style := TileTheme.make_rounded_style(TileTheme.COLOR_EMPTY_CELL, 14)
+	var empty_style := TileTheme.make_rounded_style(
+		TileTheme.COLOR_EMPTY_CELL,
+		18,
+		2,
+		TileTheme.COLOR_EMPTY_CELL_BORDER
+	)
 	for r in range(GRID_SIZE):
 		var row_panels: Array = []
 		for c in range(GRID_SIZE):
@@ -334,9 +339,9 @@ func _build_line_selectors() -> void:
 	_row_delete_buttons.clear()
 	_col_delete_buttons.clear()
 
-	var normal_style := TileTheme.make_rounded_style(Color("#e67e22"), 28, 3, Color("#ffffff"))
-	var hover_style := TileTheme.make_rounded_style(Color("#d35400"), 28, 3, Color("#ffffff"))
-	var pressed_style := TileTheme.make_rounded_style(Color("#b03a2e"), 28, 3, Color("#ffffff"))
+	var normal_style := TileTheme.make_beveled_button_style(Color("#f97316"), Color("#fed7aa"), 32, 4)
+	var hover_style := TileTheme.make_beveled_button_style(Color("#fb923c"), Color("#ffffff"), 32, 4)
+	var pressed_style := TileTheme.make_beveled_button_style(Color("#c2410c"), Color("#fed7aa"), 32, 2)
 
 	var btn_size := Vector2(64, 64)
 	for r in range(GRID_SIZE):

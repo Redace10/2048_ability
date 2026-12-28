@@ -1,7 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect x="6" y="6" width="116" height="116" rx="20" fill="#edc22e"/>
-  <rect x="12" y="12" width="104" height="104" rx="16" fill="none" stroke="#f9f6f2" stroke-opacity="0.35" stroke-width="3"/>
-  <text x="64" y="76" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="38" fill="#f9f6f2">2048</text>
-  <circle cx="98" cy="30" r="10" fill="#f65e3b"/>
-  <text x="98" y="34" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="14" fill="#ffffff">+</text>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#bgGrad)" stroke="#38bdf8" stroke-width="4"/>
+  <rect x="16" y="18" width="96" height="92" rx="18" fill="url(#goldGrad)" stroke="#ca8a04" stroke-width="4"/>
+  <text x="64" y="77" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="34" fill="#0f172a">2048</text>
+  <circle cx="102" cy="26" r="14" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/>
+  <path d="M102 18 L104.5 23.5 L110 26 L104.5 28.5 L102 34 L99.5 28.5 L94 26 L99.5 23.5 Z" fill="#0f172a"/>
 </svg>

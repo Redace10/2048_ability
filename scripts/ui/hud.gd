@@ -34,11 +34,12 @@ func set_status(message: String) -> void:
 
 
 func _apply_styles() -> void:
-	var card_style := TileTheme.make_rounded_style(TileTheme.COLOR_CARD_BG, 14)
-	_score_card.add_theme_stylebox_override("panel", card_style)
-	_best_card.add_theme_stylebox_override("panel", card_style)
+	var score_style := TileTheme.make_rounded_style(TileTheme.COLOR_CARD_BG, 16, 2, TileTheme.COLOR_CARD_BORDER)
+	var best_style := TileTheme.make_rounded_style(TileTheme.COLOR_CARD_BG, 16, 2, Color(0.984314, 0.74902, 0.141176, 0.55))
+	_score_card.add_theme_stylebox_override("panel", score_style)
+	_best_card.add_theme_stylebox_override("panel", best_style)
 
-	_new_game_button.add_theme_stylebox_override("normal", TileTheme.make_rounded_style(TileTheme.COLOR_BUTTON_BG, 14))
-	_new_game_button.add_theme_stylebox_override("hover", TileTheme.make_rounded_style(TileTheme.COLOR_BUTTON_HOVER, 14))
-	_new_game_button.add_theme_stylebox_override("pressed", TileTheme.make_rounded_style(TileTheme.COLOR_BUTTON_PRESSED, 14))
-	_new_game_button.add_theme_stylebox_override("focus", TileTheme.make_rounded_style(TileTheme.COLOR_BUTTON_HOVER, 14))
+	_new_game_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_BG, Color("#1e40af"), 16, 5))
+	_new_game_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_HOVER, Color("#1d4ed8"), 16, 5))
+	_new_game_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_PRESSED, Color("#1e3a8a"), 16, 2))
+	_new_game_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(TileTheme.COLOR_BUTTON_HOVER, Color("#93c5fd"), 16, 5))

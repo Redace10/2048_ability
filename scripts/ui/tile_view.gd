@@ -31,7 +31,7 @@ func set_value(p_value: int) -> void:
 	_value_label.add_theme_font_size_override("font_size", TileTheme.get_tile_font_size(value))
 	_background.add_theme_stylebox_override(
 		"panel",
-		TileTheme.make_rounded_style(TileTheme.get_tile_bg_color(value), 14)
+		TileTheme.make_tile_style(value)
 	)
 
 
