@@ -220,10 +220,24 @@ theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 18
 
-[node name="DockLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin"]
+[node name="HBox" type="HBoxContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 0.7)
-theme_override_font_sizes/font_size = 28
-text = "POWERUPS DOCK  —  Undo • Swap • Clear X • Row/Col • Move"
+theme_override_constants/separation = 20
+
+[node name="UndoButton" type="Button" parent="SafeMargin/CenterVBox/PowerupDock/Margin/HBox"]
+custom_minimum_size = Vector2(220, 96)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
+theme_override_colors/font_disabled_color = Color(0.976471, 0.964706, 0.94902, 0.65)
+theme_override_font_sizes/font_size = 30
+disabled = true
+text = "Undo"
+
+[node name="DockLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 0.72)
+theme_override_font_sizes/font_size = 26
+text = "Swap • Clear X • Row/Col • Move  (Phase 5)"
 horizontal_alignment = 1
 vertical_alignment = 1

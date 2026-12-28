@@ -15,6 +15,8 @@ func _run_tests() -> void:
 	_assert(main_scene != null, "main.tscn should load cleanly")
 
 	var main := main_scene.instantiate()
+	main.save_path = ""
+	main.auto_load_on_ready = false
 	root.add_child(main)
 	await process_frame
 
