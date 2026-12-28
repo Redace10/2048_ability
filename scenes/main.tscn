@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/board.tscn" id="3_board"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -18,6 +20,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 color = Color(0.980392, 0.972549, 0.937255, 1)
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
@@ -28,31 +31,199 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 48
-theme_override_constants/margin_top = 64
+theme_override_constants/margin_top = 56
 theme_override_constants/margin_right = 48
-theme_override_constants/margin_bottom = 64
+theme_override_constants/margin_bottom = 56
 
-[node name="VBox" type="VBoxContainer" parent="SafeMargin"]
+[node name="CenterVBox" type="VBoxContainer" parent="SafeMargin"]
+custom_minimum_size = Vector2(920, 0)
 layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
 theme_override_constants/separation = 32
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/VBox"]
+[node name="HUD" type="VBoxContainer" parent="SafeMargin/CenterVBox"]
+layout_mode = 2
+theme_override_constants/separation = 20
+script = ExtResource("2_hud")
+
+[node name="TopRow" type="HBoxContainer" parent="SafeMargin/CenterVBox/HUD"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="TitleBox" type="VBoxContainer" parent="SafeMargin/CenterVBox/HUD/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/CenterVBox/HUD/TopRow/TitleBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 1)
-theme_override_font_sizes/font_size = 96
+theme_override_font_sizes/font_size = 104
 text = "2048"
-horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="SafeMargin/VBox"]
+[node name="SubtitleLabel" type="Label" parent="SafeMargin/CenterVBox/HUD/TopRow/TitleBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.478431, 0.4, 1)
-theme_override_font_sizes/font_size = 36
-text = "ABILITY EDITION — PHASE 1 READY"
+theme_override_font_sizes/font_size = 26
+text = "ABILITY EDITION"
+
+[node name="ScoreGroup" type="HBoxContainer" parent="SafeMargin/CenterVBox/HUD/TopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 16
+
+[node name="ScoreCard" type="PanelContainer" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup"]
+custom_minimum_size = Vector2(210, 124)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/ScoreCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/ScoreCard/Margin"]
+layout_mode = 2
+alignment = 1
+
+[node name="Caption" type="Label" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/ScoreCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.894118, 0.854902, 1)
+theme_override_font_sizes/font_size = 24
+text = "SCORE"
 horizontal_alignment = 1
 
-[node name="BoardPlaceholder" type="ColorRect" parent="SafeMargin/VBox"]
-custom_minimum_size = Vector2(900, 900)
+[node name="ScoreValue" type="Label" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/ScoreCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 46
+text = "0"
+horizontal_alignment = 1
+
+[node name="BestCard" type="PanelContainer" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup"]
+custom_minimum_size = Vector2(210, 124)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/BestCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/BestCard/Margin"]
+layout_mode = 2
+alignment = 1
+
+[node name="Caption" type="Label" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/BestCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.894118, 0.854902, 1)
+theme_override_font_sizes/font_size = 24
+text = "BEST"
+horizontal_alignment = 1
+
+[node name="BestValue" type="Label" parent="SafeMargin/CenterVBox/HUD/TopRow/ScoreGroup/BestCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 46
+text = "0"
+horizontal_alignment = 1
+
+[node name="ActionRow" type="HBoxContainer" parent="SafeMargin/CenterVBox/HUD"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="StatusLabel" type="Label" parent="SafeMargin/CenterVBox/HUD/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 1)
+theme_override_font_sizes/font_size = 30
+text = "Swipe or use Arrow Keys / WASD"
+
+[node name="NewGameButton" type="Button" parent="SafeMargin/CenterVBox/HUD/ActionRow"]
+custom_minimum_size = Vector2(240, 76)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
+theme_override_font_sizes/font_size = 32
+text = "New Game"
+
+[node name="BoardFrame" type="Control" parent="SafeMargin/CenterVBox"]
+custom_minimum_size = Vector2(920, 920)
 layout_mode = 2
 size_flags_horizontal = 4
-color = Color(0.733333, 0.678431, 0.627451, 1)
+
+[node name="BoardView" parent="SafeMargin/CenterVBox/BoardFrame" instance=ExtResource("3_board")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GameOverOverlay" type="PanelContainer" parent="SafeMargin/CenterVBox/BoardFrame"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay"]
+layout_mode = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 48
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="GameOverTitle" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 1)
+theme_override_font_sizes/font_size = 86
+text = "Game Over!"
+horizontal_alignment = 1
+
+[node name="FinalScoreLabel" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 1)
+theme_override_font_sizes/font_size = 38
+text = "Score: 0  |  Best: 0"
+horizontal_alignment = 1
+
+[node name="RetryButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
+custom_minimum_size = Vector2(320, 88)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
+theme_override_font_sizes/font_size = 36
+text = "Try Again"
+
+[node name="PowerupDock" type="PanelContainer" parent="SafeMargin/CenterVBox"]
+custom_minimum_size = Vector2(920, 148)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/PowerupDock"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="DockLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.466667, 0.431373, 0.396078, 0.7)
+theme_override_font_sizes/font_size = 28
+text = "POWERUPS DOCK  —  Undo • Swap • Clear X • Row/Col • Move"
+horizontal_alignment = 1
+vertical_alignment = 1
