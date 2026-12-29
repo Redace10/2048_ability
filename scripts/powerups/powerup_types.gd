@@ -67,12 +67,12 @@ const DESCRIPTIONS := {
 }
 
 const EARN_INSTRUCTIONS := {
-	Type.UNDO: "Get +1: Combine two 64 tiles into 128",
-	Type.SWAP_TILES: "Get +1: Combine two 128 tiles into 256",
-	Type.MOVE_TILE: "Get +1: Combine two 128 tiles into 256",
-	Type.DELETE_VALUE: "Get +1: Combine two 256 tiles into 512",
-	Type.DELETE_ROW_COL: "Get +1: Combine two 256 tiles into 512",
-	Type.DELETE_SQUARE_2X2: "Get +1: Combine two 256 tiles into 512",
+	Type.UNDO: "Get +1: Combine two 64 tiles into 128 (Max 3)",
+	Type.SWAP_TILES: "Get +1: Combine into 256 — least-owned of Swap/Move first (Max 3)",
+	Type.MOVE_TILE: "Get +1: Combine into 256 — least-owned of Swap/Move first (Max 3)",
+	Type.DELETE_VALUE: "Get +1: Combine into 512 — least-owned of Delete/Row-Col/2x2 first (Max 3)",
+	Type.DELETE_ROW_COL: "Get +1: Combine into 512 — least-owned of Delete/Row-Col/2x2 first (Max 3)",
+	Type.DELETE_SQUARE_2X2: "Get +1: Combine into 512 — least-owned of Delete/Row-Col/2x2 first (Max 3)",
 }
 
 const ICON_PATHS := {

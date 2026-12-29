@@ -315,7 +315,7 @@ func _test_legacy_swap_rows_save_migration() -> void:
 		"delete_row_col": 1,
 		"move_tile": 3,
 	})
-	_assert(mgr.get_count(PowerupTypes.Type.SWAP_TILES) == 4, "legacy swap_rows charge migrates to SWAP_TILES")
+	_assert(mgr.get_count(PowerupTypes.Type.SWAP_TILES) == 3, "legacy swap_rows charge migrates to SWAP_TILES and clamps to MAX_CHARGES=3")
 	_assert(mgr.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 0, "new DELETE_SQUARE_2X2 defaults to starting charge 0")
 
 
@@ -331,56 +331,102 @@ func _test_main_merge_unlocks_and_anti_farming() -> void:
 	for p_type in PowerupTypes.ALL_TYPES:
 		_assert(main.powerup_manager.get_count(p_type) == 0, "fresh game starts with 0 charges for %s" % PowerupTypes.get_display_name(p_type))
 
-	# Test each unlock tier:
-	# 128 -> Undo | 256 -> Swap Tiles & Move Tile | 512 -> Delete Number, Clear Row/Col & Clear 2x2.
-	var tiers := [
-		[64, [PowerupTypes.Type.UNDO]],
-		[128, [PowerupTypes.Type.SWAP_TILES, PowerupTypes.Type.MOVE_TILE]],
-		[256, [PowerupTypes.Type.DELETE_VALUE, PowerupTypes.Type.DELETE_ROW_COL, PowerupTypes.Type.DELETE_SQUARE_2X2]],
-	]
-	for entry in tiers:
-		var half_val: int = entry[0]
-		var expected_types: Array = entry[1]
-		var prev_score: int = main.board.score
-		var prev_counts: Dictionary = {}
-		for p_type in PowerupTypes.ALL_TYPES:
-			prev_counts[p_type] = main.powerup_manager.get_count(p_type)
-		main.board.load_values_matrix([
-			[half_val, half_val, 0, 0],
-			[0, 0, 0, 0],
-			[0, 0, 0, 0],
-			[0, 0, 0, 0],
-		])
-		main.board.score = prev_score
-		main.get_node("SafeMargin/CenterVBox/BoardFrame/BoardView").sync_from_model(main.board, false)
-		await main.perform_move(BoardModel.Direction.LEFT, false)
-		for expected_type in expected_types:
-			_assert(
-				main.powerup_manager.get_count(expected_type) == int(prev_counts[expected_type]) + 1,
-				"combining %d+%d -> %d grants +1 %s" % [half_val, half_val, half_val * 2, PowerupTypes.get_display_name(expected_type)]
-			)
-
-	# Anti-Undo-farming check: Undoing a 64+64->128 merge and replaying it must NOT grant a duplicate Undo.
-	var score_before_farm: int = main.board.score
+	# Test each unlock tier with least-owned tiebreaker priority:
+	# 128 -> Undo
+	var board_view := main.get_node("SafeMargin/CenterVBox/BoardFrame/BoardView") as BoardView
 	main.board.load_values_matrix([
 		[64, 64, 0, 0],
 		[0, 0, 0, 0],
 		[0, 0, 0, 0],
 		[0, 0, 0, 0],
 	])
-	main.board.score = score_before_farm
-	main.max_score_this_run = score_before_farm
-	main.get_node("SafeMargin/CenterVBox/BoardFrame/BoardView").sync_from_model(main.board, false)
-	var undo_before_merge: int = main.powerup_manager.get_count(PowerupTypes.Type.UNDO)
+	board_view.sync_from_model(main.board, false)
 	await main.perform_move(BoardModel.Direction.LEFT, false)
-	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == undo_before_merge + 1, "first 128 merge grants +1 Undo")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 1, "combining 64+64 -> 128 grants +1 Undo")
+
+	# 256 tier (Swap Tiles / Move Tile): grants +1 to whichever has fewer charges.
+	main.powerup_manager.set_count(PowerupTypes.Type.SWAP_TILES, 2)
+	main.powerup_manager.set_count(PowerupTypes.Type.MOVE_TILE, 0)
+	main.board.load_values_matrix([
+		[128, 128, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	board_view.sync_from_model(main.board, false)
+	await main.perform_move(BoardModel.Direction.LEFT, false)
+	_assert(
+		main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 1 and main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 2,
+		"256 merge prioritizes Move Tile when Move (0) < Swap (2)"
+	)
+
+	# 512 tier (Delete # / Row-Col / 2x2): prioritizes the one with the fewest charges.
+	main.powerup_manager.set_count(PowerupTypes.Type.DELETE_VALUE, 2)
+	main.powerup_manager.set_count(PowerupTypes.Type.DELETE_ROW_COL, 1)
+	main.powerup_manager.set_count(PowerupTypes.Type.DELETE_SQUARE_2X2, 0)
+	main.board.load_values_matrix([
+		[256, 256, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	board_view.sync_from_model(main.board, false)
+	await main.perform_move(BoardModel.Direction.LEFT, false)
+	_assert(
+		main.powerup_manager.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 1
+		and main.powerup_manager.get_count(PowerupTypes.Type.DELETE_ROW_COL) == 1
+		and main.powerup_manager.get_count(PowerupTypes.Type.DELETE_VALUE) == 2,
+		"512 merge prioritizes Clear 2x2 when 2x2 (0) < Row/Col (1) < Delete # (2)"
+	)
+
+	# Verify powerups cap at MAX_CHARGES = 3.
+	main.powerup_manager.add_charge(PowerupTypes.Type.UNDO, 10)
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 3, "powerups must be capped at 3")
+
+	# Undoing a 256 merge revokes the earned powerup AND allows swiping right after!
+	main.powerup_manager.set_count(PowerupTypes.Type.UNDO, 2)
+	main.powerup_manager.set_count(PowerupTypes.Type.SWAP_TILES, 1)
+	main.powerup_manager.set_count(PowerupTypes.Type.MOVE_TILE, 0)
+	main.board.load_values_matrix([
+		[128, 128, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	board_view.sync_from_model(main.board, false)
+	await main.perform_move(BoardModel.Direction.LEFT, false)
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 1 and main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 1, "merging 256 prioritizes least-owned Move Tile (0 -> 1)")
 
 	_assert(main.activate_powerup(PowerupTypes.Type.UNDO), "select UNDO powerup")
+	_assert(board_view.is_targeting_mode, "UNDO enters targeting mode on BoardView")
 	var undo_step: Dictionary = main.powerup_manager.confirm_current_target(main.board)
-	_assert(await main.execute_powerup_action(undo_step, false), "confirm UNDO to revert 128 merge")
-	var undo_after_revert: int = main.powerup_manager.get_count(PowerupTypes.Type.UNDO)
+	_assert(await main.execute_powerup_action(undo_step, false), "confirm UNDO to revert 256 merge")
+	_assert(not board_view.is_targeting_mode and board_view.input_enabled, "BoardView targeting mode must clear after Undo so swiping works immediately")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 1, "UNDO spent 1 charge (2 -> 1)")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 1 and main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 0, "Undoing 256 merge revokes only the earned Move Tile (1 -> 0) and leaves Swap at 1")
+
+	# Verify swiping / moving works immediately after Undo!
+	var post_undo_move: MoveResult = await main.perform_move(BoardModel.Direction.LEFT, false)
+	_assert(post_undo_move.moved, "Player must be able to move/swipe immediately after Undo")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 1, "Re-making 256 after undoing legitimately re-earns Move Tile")
+
+	# Capped tier edge case: if both 256 powerups are already at 3, merging 256 awards nothing and Undo keeps both at 3.
+	main.powerup_manager.set_count(PowerupTypes.Type.UNDO, 1)
+	main.powerup_manager.set_count(PowerupTypes.Type.SWAP_TILES, 3)
+	main.powerup_manager.set_count(PowerupTypes.Type.MOVE_TILE, 3)
+	main.board.load_values_matrix([
+		[128, 128, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	board_view.sync_from_model(main.board, false)
 	await main.perform_move(BoardModel.Direction.LEFT, false)
-	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == undo_after_revert, "replaying undone 128 merge must NOT farm another Undo")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 3 and main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 3, "both stay capped at 3")
+	_assert(main.activate_powerup(PowerupTypes.Type.UNDO), "select UNDO for capped-tier test")
+	var undo_capped: Dictionary = main.powerup_manager.confirm_current_target(main.board)
+	_assert(await main.execute_powerup_action(undo_capped, false), "confirm UNDO on capped merge")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 3 and main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 3, "capped powerups remain 3 on undo")
 
 	main.queue_free()
 	await process_frame
@@ -407,6 +453,7 @@ func _test_main_all_powerups_icons_info_and_save() -> void:
 		var info_btn := dock.get_info_button(p_type)
 		_assert(p_btn != null and p_btn.text == "", "powerup button uses icon rather than text for %s" % PowerupTypes.get_display_name(p_type))
 		_assert(icon_rect != null and icon_rect.texture != null, "powerup SVG icon loaded for %s" % PowerupTypes.get_display_name(p_type))
+		_assert(dock.get_charge_bars(p_type).size() == 3, "each powerup button renders 3 charge bars for %s" % PowerupTypes.get_display_name(p_type))
 		_assert(info_btn != null and not info_btn.disabled, "info button exists and is enabled for %s" % PowerupTypes.get_display_name(p_type))
 
 	# Grant 1 of each powerup to exercise all 6 execution flows through Main.
@@ -495,7 +542,7 @@ func _test_main_all_powerups_icons_info_and_save() -> void:
 	# Info buttons remain clickable even when charges are 0.
 	_assert(not dock.get_info_button(PowerupTypes.Type.UNDO).disabled, "info button remains enabled at 0 charges")
 
-	# Give custom charges, save, reboot Main, and verify powerup charges persist!
+	# Give custom charges (capped at 3), save, reboot Main, and verify powerup charges persist!
 	main.powerup_manager.set_count(PowerupTypes.Type.SWAP_TILES, 3)
 	main.powerup_manager.set_count(PowerupTypes.Type.MOVE_TILE, 2)
 	main.powerup_manager.set_count(PowerupTypes.Type.DELETE_SQUARE_2X2, 5)
@@ -511,7 +558,7 @@ func _test_main_all_powerups_icons_info_and_save() -> void:
 
 	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 3, "saved SWAP_TILES count restored")
 	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 2, "saved MOVE_TILE count restored")
-	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 5, "saved DELETE_SQUARE_2X2 count restored")
+	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 3, "saved DELETE_SQUARE_2X2 count capped and restored to 3")
 	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 0, "saved UNDO=0 count restored")
 	_assert(main2.powerup_manager.get_total_used() == 6, "saved total powerups used restored to 6")
 	main2.queue_free()

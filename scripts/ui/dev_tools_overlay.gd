@@ -180,9 +180,9 @@ func _build_ui() -> void:
 	add1_btn.pressed.connect(func() -> void: add_all_powerups_requested.emit(1))
 	bulk_row.add_child(add1_btn)
 
-	var add5_btn := _make_action_button("+5 All", Color("#4f4478"), Color("#362e54"))
+	var add5_btn := _make_action_button("Fill All (3)", Color("#4f4478"), Color("#362e54"))
 	add5_btn.name = "AddFiveAllButton"
-	add5_btn.pressed.connect(func() -> void: add_all_powerups_requested.emit(5))
+	add5_btn.pressed.connect(func() -> void: add_all_powerups_requested.emit(PowerupManager.MAX_CHARGES))
 	bulk_row.add_child(add5_btn)
 
 	var clear_pw_btn := _make_action_button("Zero All", Color("#8f7a66"), Color("#695848"))

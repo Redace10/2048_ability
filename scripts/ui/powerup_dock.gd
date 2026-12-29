@@ -29,8 +29,7 @@ signal info_toggled(p_type: PowerupTypes.Type, shown: bool)
 
 var _buttons: Dictionary = {} # PowerupTypes.Type -> Button
 var _icon_rects: Dictionary = {} # PowerupTypes.Type -> TextureRect
-var _count_badges: Dictionary = {} # PowerupTypes.Type -> PanelContainer
-var _count_labels: Dictionary = {} # PowerupTypes.Type -> Label
+var _charge_bars: Dictionary = {} # PowerupTypes.Type -> Array[Panel]
 var _unlock_labels: Dictionary = {} # PowerupTypes.Type -> Label
 var _info_buttons: Dictionary = {} # PowerupTypes.Type -> Button
 var _info_icon_rects: Dictionary = {} # PowerupTypes.Type -> TextureRect
@@ -90,10 +89,6 @@ func refresh(manager: PowerupManager, board: BoardModel, undo_history: UndoHisto
 		var usable := allow_interaction and (is_active or manager.can_activate(p_type, board, undo_history))
 
 		btn.disabled = not usable
-		var count_label := _count_labels.get(p_type) as Label
-		if count_label != null:
-			count_label.text = str(count)
-
 		_apply_button_style(btn, p_type, is_active, usable, count)
 		_apply_info_button_style(p_type, _has_active_info and _active_info_type == p_type)
 
@@ -181,6 +176,10 @@ func get_powerup_icon_rect(p_type: PowerupTypes.Type) -> TextureRect:
 	return _icon_rects.get(p_type) as TextureRect
 
 
+func get_charge_bars(p_type: PowerupTypes.Type) -> Array:
+	return _charge_bars.get(p_type, []) as Array
+
+
 func _sync_bottom_tray() -> void:
 	if not is_node_ready():
 		return
@@ -194,8 +193,7 @@ func _build_powerup_buttons() -> void:
 		child.queue_free()
 	_buttons.clear()
 	_icon_rects.clear()
-	_count_badges.clear()
-	_count_labels.clear()
+	_charge_bars.clear()
 	_unlock_labels.clear()
 	_info_buttons.clear()
 	_info_icon_rects.clear()
@@ -209,7 +207,7 @@ func _build_powerup_buttons() -> void:
 
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 96)
+		btn.custom_minimum_size = Vector2(0, 98)
 		btn.text = ""
 		btn.tooltip_text = "%s — %s (%s)" % [
 			PowerupTypes.get_display_name(p_type),
@@ -218,54 +216,64 @@ func _build_powerup_buttons() -> void:
 		]
 		btn.pressed.connect(_on_powerup_button_pressed.bind(p_type))
 
+		# Upper-center icon container (leaves clean bottom strip for the 3 charge bars).
 		var icon_center := CenterContainer.new()
-		icon_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_center.anchor_left = 0.0
+		icon_center.anchor_right = 1.0
+		icon_center.anchor_top = 0.0
+		icon_center.anchor_bottom = 0.0
+		icon_center.offset_top = 8.0
+		icon_center.offset_bottom = 66.0
 		icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon_center)
 
 		var icon_rect := TextureRect.new()
-		icon_rect.custom_minimum_size = Vector2(54, 54)
+		icon_rect.custom_minimum_size = Vector2(46, 46)
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon_rect.texture = PowerupTypes.load_icon(p_type)
 		icon_center.add_child(icon_rect)
 
-		var badge := PanelContainer.new()
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		badge.anchor_left = 1.0
-		badge.anchor_right = 1.0
-		badge.anchor_top = 0.0
-		badge.anchor_bottom = 0.0
-		badge.offset_left = -46.0
-		badge.offset_top = 8.0
-		badge.offset_right = -10.0
-		badge.offset_bottom = 38.0
-		btn.add_child(badge)
-
-		var count_lbl := Label.new()
-		count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		count_lbl.text = "0"
-		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		count_lbl.add_theme_font_size_override("font_size", 20)
-		badge.add_child(count_lbl)
-
+		# Top-left subtle unlock target hint (128 / 256 / 512).
 		var unlock_val := PowerupTypes.get_unlock_tile_value(p_type)
 		var unlock_lbl := Label.new()
 		unlock_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		unlock_lbl.text = str(unlock_val) if unlock_val > 0 else ""
 		unlock_lbl.anchor_left = 0.0
 		unlock_lbl.anchor_right = 0.0
-		unlock_lbl.anchor_top = 1.0
-		unlock_lbl.anchor_bottom = 1.0
+		unlock_lbl.anchor_top = 0.0
+		unlock_lbl.anchor_bottom = 0.0
 		unlock_lbl.offset_left = 10.0
-		unlock_lbl.offset_top = -28.0
-		unlock_lbl.offset_right = 76.0
-		unlock_lbl.offset_bottom = -6.0
+		unlock_lbl.offset_top = 6.0
+		unlock_lbl.offset_right = 64.0
+		unlock_lbl.offset_bottom = 28.0
 		unlock_lbl.add_theme_font_size_override("font_size", 16)
 		btn.add_child(unlock_lbl)
+
+		# Bottom 3-bar charge meter (filled bars = remaining uses, capped at MAX_CHARGES = 3).
+		var bar_row := HBoxContainer.new()
+		bar_row.name = "ChargeBars"
+		bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar_row.anchor_left = 0.0
+		bar_row.anchor_right = 1.0
+		bar_row.anchor_top = 1.0
+		bar_row.anchor_bottom = 1.0
+		bar_row.offset_left = 16.0
+		bar_row.offset_right = -16.0
+		bar_row.offset_top = -24.0
+		bar_row.offset_bottom = -12.0
+		bar_row.add_theme_constant_override("separation", 8)
+		btn.add_child(bar_row)
+
+		var bars: Array[Panel] = []
+		for _i in range(PowerupManager.MAX_CHARGES):
+			var bar := Panel.new()
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.custom_minimum_size = Vector2(0, 12)
+			bar_row.add_child(bar)
+			bars.append(bar)
 
 		slot.add_child(btn)
 
@@ -294,8 +302,7 @@ func _build_powerup_buttons() -> void:
 
 		_buttons[p_type] = btn
 		_icon_rects[p_type] = icon_rect
-		_count_badges[p_type] = badge
-		_count_labels[p_type] = count_lbl
+		_charge_bars[p_type] = bars
 		_unlock_labels[p_type] = unlock_lbl
 		_info_buttons[p_type] = info_btn
 		_info_icon_rects[p_type] = info_rect
@@ -354,18 +361,29 @@ func _apply_button_style(btn: Button, p_type: PowerupTypes.Type, is_active: bool
 		else:
 			unlock_lbl.add_theme_color_override("font_color", Color(0.478431, 0.372549, 0.380392, 0.58))
 
-	var badge := _count_badges.get(p_type) as PanelContainer
-	var count_lbl := _count_labels.get(p_type) as Label
-	if badge != null and count_lbl != null:
-		if is_active:
-			badge.add_theme_stylebox_override("panel", TileTheme.make_rounded_style(warm_white, 12))
-			count_lbl.add_theme_color_override("font_color", accent.darkened(0.15))
-		elif count > 0 and usable:
-			badge.add_theme_stylebox_override("panel", TileTheme.make_rounded_style(accent, 12))
-			count_lbl.add_theme_color_override("font_color", warm_white)
-		else:
-			badge.add_theme_stylebox_override("panel", TileTheme.make_rounded_style(Color("#dcc7b8"), 12))
-			count_lbl.add_theme_color_override("font_color", Color(0.478431, 0.372549, 0.380392, 0.72))
+	var bars: Array = _charge_bars.get(p_type, [])
+	var filled_style: StyleBoxFlat
+	var empty_style: StyleBoxFlat
+	if is_active:
+		filled_style = TileTheme.make_rounded_style(warm_white, 6)
+		empty_style = TileTheme.make_rounded_style(Color(1.0, 1.0, 1.0, 0.28), 6)
+	elif usable:
+		filled_style = TileTheme.make_rounded_style(accent, 6, 1, accent.darkened(0.22))
+		empty_style = TileTheme.make_rounded_style(Color("#e6d7ca"), 6, 1, Color("#cbb6a4"))
+	else:
+		var muted_fill := Color(
+			lerpf(warm_white.r, accent.r, 0.45),
+			lerpf(warm_white.g, accent.g, 0.45),
+			lerpf(warm_white.b, accent.b, 0.45),
+			0.75
+		)
+		filled_style = TileTheme.make_rounded_style(muted_fill, 6, 1, Color("#c7b2a1"))
+		empty_style = TileTheme.make_rounded_style(Color("#dfd0c3"), 6, 1, Color("#cbb6a4"))
+
+	for i in range(bars.size()):
+		var bar := bars[i] as Panel
+		if bar != null:
+			bar.add_theme_stylebox_override("panel", filled_style if i < count else empty_style)
 
 
 func _apply_info_button_style(p_type: PowerupTypes.Type, is_open: bool) -> void:

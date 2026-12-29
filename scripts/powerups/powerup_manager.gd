@@ -21,6 +21,8 @@ enum TargetMode {
 	DELETE_SQUARE_CONFIRM,
 }
 
+const MAX_CHARGES := 3
+
 const STARTING_CHARGES := {
 	PowerupTypes.Type.UNDO: 0,
 	PowerupTypes.Type.SWAP_TILES: 0,
@@ -72,17 +74,29 @@ func get_count(p_type: PowerupTypes.Type) -> int:
 
 
 func set_count(p_type: PowerupTypes.Type, value: int) -> void:
-	_charges[p_type] = maxi(0, value)
+	_charges[p_type] = clampi(value, 0, MAX_CHARGES)
 
 
 func has_charge(p_type: PowerupTypes.Type) -> bool:
 	return get_count(p_type) > 0
 
 
-func add_charge(p_type: PowerupTypes.Type, amount: int = 1) -> void:
+func add_charge(p_type: PowerupTypes.Type, amount: int = 1) -> int:
 	if amount <= 0:
-		return
-	_charges[p_type] = get_count(p_type) + amount
+		return 0
+	var before := get_count(p_type)
+	var after := clampi(before + amount, 0, MAX_CHARGES)
+	_charges[p_type] = after
+	return after - before
+
+
+func revoke_charge(p_type: PowerupTypes.Type, amount: int = 1) -> int:
+	if amount <= 0:
+		return 0
+	var before := get_count(p_type)
+	var after := maxi(0, before - amount)
+	_charges[p_type] = after
+	return before - after
 
 
 func add_all_charges(amount: int = 1) -> void:
@@ -92,18 +106,40 @@ func add_all_charges(amount: int = 1) -> void:
 		add_charge(p_type, amount)
 
 
-## Grants +1 charge for each powerup tied to a merge's resulting value:
-## 128 -> Undo | 256 -> Swap Tiles, Move Tile | 512 -> Delete Number, Clear Row/Col, Clear 2x2.
-## Returns an array of awarded PowerupTypes.Type values.
+## Picks the powerup from `candidates` that currently has the fewest charges
+## (strictly below MAX_CHARGES), returning -1 if every candidate is already full.
+func pick_least_owned_powerup(candidates: Array[PowerupTypes.Type]) -> int:
+	var best_type: int = -1
+	var best_count: int = MAX_CHARGES
+	for p_type in candidates:
+		var c := get_count(p_type)
+		if c < best_count:
+			best_count = c
+			best_type = int(p_type)
+	return best_type
+
+
+## Grants +1 charge (up to MAX_CHARGES) per qualifying merge, prioritizing
+## whichever powerup in that merge's tier currently has the fewest charges:
+## 128 -> Undo | 256 -> Swap Tiles or Move Tile | 512 -> Delete #, Row/Col, or 2x2.
+## Returns the list of PowerupTypes.Type entries whose charge actually increased.
 func award_charges_for_merges(merges: Array) -> Array[PowerupTypes.Type]:
 	var awarded: Array[PowerupTypes.Type] = []
 	for merge_info in merges:
 		if not (merge_info is Dictionary):
 			continue
 		var merged_val := int(merge_info.get("value", 0))
-		for p_type in PowerupTypes.get_powerups_for_merge_value(merged_val):
-			add_charge(p_type, 1)
-			awarded.append(p_type)
+		var candidates := PowerupTypes.get_powerups_for_merge_value(merged_val)
+		if candidates.is_empty():
+			continue
+		var chosen_int := pick_least_owned_powerup(candidates)
+		if chosen_int == -1:
+			continue
+		for p_type in candidates:
+			if int(p_type) == chosen_int:
+				if add_charge(p_type, 1) > 0:
+					awarded.append(p_type)
+				break
 	return awarded
 
 

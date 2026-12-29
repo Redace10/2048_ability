@@ -179,13 +179,18 @@ func perform_move(direction: BoardModel.Direction, animate: bool = true) -> Move
 		return result
 
 	_powerup_dock.hide_info()
-	var prev_max_score := max_score_this_run
-	undo_history.push_snapshot(pre_move_snapshot)
 	max_score_this_run = maxi(max_score_this_run, board.score)
 
 	var earned_powerups: Array[PowerupTypes.Type] = []
-	if board.score > prev_max_score and not result.merges.is_empty():
+	if not result.merges.is_empty():
 		earned_powerups = powerup_manager.award_charges_for_merges(result.merges)
+
+	# Record which powerups were actually gained on this move so Undo can revoke them.
+	var earned_keys: Array[String] = []
+	for p_type in earned_powerups:
+		earned_keys.append(PowerupTypes.get_key(p_type))
+	pre_move_snapshot["earned_powerups"] = earned_keys
+	undo_history.push_snapshot(pre_move_snapshot)
 
 	_hud.update_scores(board.score, board.best_score, result.score_gained)
 	if not earned_powerups.is_empty():
@@ -225,18 +230,41 @@ func perform_undo(steps: int = 1, consume_charge: bool = false) -> bool:
 	if consume_charge and not powerup_manager.has_charge(PowerupTypes.Type.UNDO):
 		return false
 
-	var snapshot := undo_history.pop_steps(steps) if steps > 1 else undo_history.pop_snapshot()
+	var popped_snapshots: Array[Dictionary] = []
+	var count := maxi(1, steps)
+	var snapshot: Dictionary = {}
+	for _i in range(count):
+		var s := undo_history.pop_snapshot()
+		if s.is_empty():
+			break
+		popped_snapshots.append(s)
+		snapshot = s
 	if snapshot.is_empty():
 		return false
 
 	if consume_charge:
 		powerup_manager.consume_charge(PowerupTypes.Type.UNDO)
 
-	cancel_powerup_targeting()
+	# Revoke any powerups that were earned on the undone move(s).
+	# Spent powerup actions store no earned_powerups, so Undo never refunds spent powerups.
+	for popped in popped_snapshots:
+		var earned_raw: Variant = popped.get("earned_powerups", [])
+		if earned_raw is Array:
+			for raw_key in earned_raw:
+				var key_str := String(raw_key)
+				for p_type in PowerupTypes.ALL_TYPES:
+					if PowerupTypes.get_key(p_type) == key_str:
+						powerup_manager.revoke_charge(p_type, 1)
+						break
+
+	# Always clear targeting mode on both manager and BoardView so swiping works immediately.
+	powerup_manager.cancel_targeting()
+	_board_view.is_targeting_mode = false
+	_board_view.clear_highlights()
 
 	var preserved_best := board.best_score
 	board.load_from_dict(snapshot)
-	# Keep best_score and max_score_this_run monotonic so Undo cannot reset highs or farm milestones.
+	# Keep best_score and max_score_this_run monotonic so Undo cannot reset highs.
 	board.best_score = maxi(board.best_score, preserved_best)
 
 	_has_queued_move = false
@@ -278,11 +306,12 @@ func activate_powerup(p_type: PowerupTypes.Type) -> bool:
 
 
 func cancel_powerup_targeting() -> void:
-	if not powerup_manager.is_targeting():
-		return
+	var was_targeting := powerup_manager.is_targeting() or _board_view.is_targeting_mode
 	powerup_manager.cancel_targeting()
 	_board_view.is_targeting_mode = false
 	_board_view.clear_highlights()
+	if not was_targeting:
+		return
 	if not _is_game_over:
 		_hud.set_status("Swipe or use Arrow Keys / WASD")
 	_refresh_powerup_ui()
