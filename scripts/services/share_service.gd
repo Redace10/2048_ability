@@ -7,7 +7,7 @@ extends RefCounted
 
 const SHARE_ICON_PATH := "res://assets/icons/share.svg"
 const SHARE_IMAGE_RES_PATH := "user://share_board.png"
-const PLAY_STORE_URL := "https://play.google.com/store/apps/details?id=com.lee.ability2048"
+const PLAY_STORE_URL := "https://play.google.com/store/apps/details?id=com.ability2048"
 const SHARE_CAPTION := "Free to play on Google Play: " + PLAY_STORE_URL
 const BOARD_SCENE: PackedScene = preload("res://scenes/board.tscn")
 

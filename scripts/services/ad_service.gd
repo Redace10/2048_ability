@@ -7,25 +7,27 @@ extends Node
 signal rewarded_ad_completed(earned_reward: bool)
 signal wifi_status_changed(is_wifi: bool)
 
-# Official Google AdMob test IDs (safe for development).
+# Official Google AdMob test IDs (used automatically in debug/dev builds).
+const TEST_ADMOB_APP_ID := "ca-app-pub-3940256099942544~3347511713"
 const TEST_BANNER_AD_UNIT_ID := "ca-app-pub-3940256099942544/6300978111"
 const TEST_REWARDED_AD_UNIT_ID := "ca-app-pub-3940256099942544/5224354917"
 
-# Replace these with your live AdMob Ad Unit IDs before publishing to Google Play.
-const PROD_BANNER_AD_UNIT_ID := ""
-const PROD_REWARDED_AD_UNIT_ID := ""
+# Live production AdMob IDs (used automatically in release/production exports).
+const PROD_ADMOB_APP_ID := "ca-app-pub-4407412952598459~9942703380"
+const PROD_BANNER_AD_UNIT_ID := "ca-app-pub-4407412952598459/1106354919"
+const PROD_REWARDED_AD_UNIT_ID := "ca-app-pub-4407412952598459/8193885321"
 
 const WIFI_POLL_INTERVAL_SECONDS := 3.0
 
-const POING_MOBILE_ADS_SCRIPT := "res://addons/admob/src/api/MobileAds.gd"
-const POING_AD_VIEW_SCRIPT := "res://addons/admob/src/api/AdView.gd"
-const POING_AD_SIZE_SCRIPT := "res://addons/admob/src/api/core/AdSize.gd"
-const POING_AD_POSITION_SCRIPT := "res://addons/admob/src/api/core/AdPosition.gd"
-const POING_AD_REQUEST_SCRIPT := "res://addons/admob/src/api/core/AdRequest.gd"
-const POING_REWARDED_LOADER_SCRIPT := "res://addons/admob/src/api/RewardedAdLoader.gd"
-const POING_REWARDED_LOAD_CB_SCRIPT := "res://addons/admob/src/api/listeners/RewardedAdLoadCallback.gd"
-const POING_ON_REWARD_SCRIPT := "res://addons/admob/src/api/listeners/OnUserEarnedRewardListener.gd"
-const POING_FULLSCREEN_CB_SCRIPT := "res://addons/admob/src/api/listeners/FullScreenContentCallback.gd"
+const POING_MOBILE_ADS_SCRIPT := "res://addons/admob/gdscript/src/api/MobileAds.gd"
+const POING_AD_VIEW_SCRIPT := "res://addons/admob/gdscript/src/api/AdView.gd"
+const POING_AD_SIZE_SCRIPT := "res://addons/admob/gdscript/src/api/core/AdSize.gd"
+const POING_AD_POSITION_SCRIPT := "res://addons/admob/gdscript/src/api/core/AdPosition.gd"
+const POING_AD_REQUEST_SCRIPT := "res://addons/admob/gdscript/src/api/core/AdRequest.gd"
+const POING_REWARDED_LOADER_SCRIPT := "res://addons/admob/gdscript/src/api/RewardedAdLoader.gd"
+const POING_REWARDED_LOAD_CB_SCRIPT := "res://addons/admob/gdscript/src/api/listeners/RewardedAdLoadCallback.gd"
+const POING_ON_REWARD_SCRIPT := "res://addons/admob/gdscript/src/api/listeners/OnUserEarnedRewardListener.gd"
+const POING_FULLSCREEN_CB_SCRIPT := "res://addons/admob/gdscript/src/api/listeners/FullScreenContentCallback.gd"
 
 ## Set true in headless unit tests to resolve mock rewarded ads synchronously.
 var instant_mock_ads: bool = false
@@ -228,7 +230,7 @@ func _load_top_banner_native() -> void:
 	var ad_req_script := load(POING_AD_REQUEST_SCRIPT)
 
 	var banner_size: Variant = ad_size_script.get_current_orientation_anchored_adaptive_banner_ad_size(ad_size_script.FULL_WIDTH)
-	_banner_view = ad_view_script.new(get_banner_unit_id(), banner_size, ad_pos_script.Values.TOP)
+	_banner_view = ad_view_script.new(get_banner_unit_id(), banner_size, ad_pos_script.TOP)
 	_banner_view.load_ad(ad_req_script.new())
 
 
@@ -253,12 +255,16 @@ func _load_rewarded_native() -> void:
 			fs_cb.on_ad_dismissed_full_screen_content = func() -> void:
 				var earned := _earned_reward_this_show
 				_is_showing_rewarded = false
+				if _rewarded_ad != null and _rewarded_ad.has_method("destroy"):
+					_rewarded_ad.destroy()
 				_rewarded_ad = null
 				rewarded_ad_completed.emit(earned)
 				if _wifi_connected:
 					_load_rewarded_native()
 			fs_cb.on_ad_failed_to_show_full_screen_content = func(_err: Variant) -> void:
 				_is_showing_rewarded = false
+				if _rewarded_ad != null and _rewarded_ad.has_method("destroy"):
+					_rewarded_ad.destroy()
 				_rewarded_ad = null
 				rewarded_ad_completed.emit(false)
 				if _wifi_connected:

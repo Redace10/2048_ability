@@ -136,7 +136,7 @@ func _run_tests() -> void:
 	hud_share_btn.pressed.emit()
 	await process_frame
 	_assert(main.last_shared_text.contains("Free to play"), "HUD Share caption says Free to play")
-	_assert(main.last_shared_text.contains("https://play.google.com/store/apps/details?id=com.lee.ability2048"), "HUD Share caption includes placeholder Google Play Store link")
+	_assert(main.last_shared_text.contains("https://play.google.com/store/apps/details?id=com.ability2048"), "HUD Share caption includes placeholder Google Play Store link")
 	_assert(not main.last_shared_text.contains("Score:"), "HUD Share caption omits redundant score stats text")
 
 	# Verify New Game button asks for confirmation before resetting.
@@ -199,7 +199,7 @@ func _run_tests() -> void:
 		game_over_share_btn.pressed.emit()
 		await process_frame
 		_assert(main.last_shared_text.contains("Free to play"), "Game Over Share caption says Free to play")
-		_assert(main.last_shared_text.contains("https://play.google.com/store/apps/details?id=com.lee.ability2048"), "Game Over Share caption includes placeholder Google Play Store link")
+		_assert(main.last_shared_text.contains("https://play.google.com/store/apps/details?id=com.ability2048"), "Game Over Share caption includes placeholder Google Play Store link")
 		_assert(game_over_share_feedback.visible, "Game Over Share shows confirmation feedback")
 
 		dev_btn.pressed.emit()
