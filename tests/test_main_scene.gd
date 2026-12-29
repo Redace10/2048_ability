@@ -100,6 +100,30 @@ func _run_tests() -> void:
 		[0, 0, 0, 0],
 	])
 	board_view.sync_from_model(main.board, false)
+
+	# Verify a touch swipe starting OUTSIDE the board grid does NOT move tiles.
+	var outside_pos := board_view.get_global_transform_with_canvas() * Vector2(board_view.size.x * 0.5, -60.0)
+	var out_down := InputEventScreenTouch.new()
+	out_down.index = 0
+	out_down.pressed = true
+	out_down.position = outside_pos
+	root.push_input(out_down)
+
+	var out_drag := InputEventScreenDrag.new()
+	out_drag.index = 0
+	out_drag.position = outside_pos + Vector2(-120.0, 0.0)
+	out_drag.relative = Vector2(-120.0, 0.0)
+	root.push_input(out_drag)
+
+	var out_up := InputEventScreenTouch.new()
+	out_up.index = 0
+	out_up.pressed = false
+	out_up.position = outside_pos + Vector2(-120.0, 0.0)
+	root.push_input(out_up)
+
+	await process_frame
+	_assert(main.board.score == 0, "Touch swipe starting outside the grid must NOT move tiles")
+
 	var board_center := board_view.get_global_transform_with_canvas() * (board_view.size * 0.5)
 
 	var touch_down := InputEventScreenTouch.new()
@@ -252,11 +276,31 @@ func _run_tests() -> void:
 	_assert(safe_margin.get_theme_constant("margin_top") == 120, "Top margin reserves space for banner on Wi-Fi")
 	_assert(go_ad_btn.visible and not go_ad_used_lbl.visible, "Watch Ad Revive button reappears when connected to Wi-Fi")
 
-	# Incomplete ad does not consume revive or grant powerups.
+	# Incomplete ad does not consume revive or grant powerups, and Watch Ad button stays readable & clickable.
 	main.ad_service.mock_reward_succeeds = false
 	go_ad_btn.pressed.emit()
 	_assert(game_over_overlay.visible and not main.has_used_ad_revive, "Incomplete ad must NOT consume revive or dismiss Game Over")
+	_assert(go_ad_btn.visible and not go_ad_btn.disabled and not go_ad_btn.text.is_empty(), "Watch Ad button stays visible, enabled, and labeled after incomplete ad")
 	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 0, "Incomplete ad must NOT grant powerups")
+
+	# Simulating closing & re-entering the game on Game Over preserves the Watch Ad button cleanly.
+	var reenter_save := "user://test_reenter_gameover_save.json"
+	SaveManager.delete_save(reenter_save)
+	main.save_path = reenter_save
+	main.save_current_state()
+	var main_reenter := main_scene.instantiate()
+	main_reenter.save_path = reenter_save
+	main_reenter.auto_load_on_ready = true
+	root.add_child(main_reenter)
+	await process_frame
+	var reenter_go_overlay := main_reenter.get_node("SafeMargin/CenterVBox/BoardFrame/GameOverOverlay") as Control
+	var reenter_ad_btn := main_reenter.get_node("SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox/ReviveButtons/WatchAdReviveButton") as Button
+	_assert(reenter_go_overlay.visible, "Re-entering saved Game Over restores GameOverOverlay")
+	_assert(reenter_ad_btn.visible and not reenter_ad_btn.disabled and reenter_ad_btn.text.contains("Watch Ad"), "Watch Ad button is visible, labeled, and clickable immediately after re-entering")
+	main_reenter.queue_free()
+	SaveManager.delete_save(reenter_save)
+	main.save_path = ""
+	await process_frame
 
 	# Completed ad revives, grants +1 to every powerup, and marks revive used for this run.
 	main.ad_service.mock_reward_succeeds = true

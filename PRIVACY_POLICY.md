@@ -28,4 +28,4 @@ The App is not directed to children under 13 (or the applicable age of digital c
 We may update this Privacy Policy from time to time. Updates will be posted with a revised effective date.
 
 ## 6. Contact
-For questions about this Privacy Policy, contact: `support@example.com` *(replace with your real support email before publishing on Google Play)*.
+For questions about this Privacy Policy, contact: `pcmeow8@gmail.com`.

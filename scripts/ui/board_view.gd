@@ -273,7 +273,7 @@ func _input(event: InputEvent) -> void:
 			return
 
 		if touch.pressed:
-			if not _touch_active and not _is_over_interactive_button(touch.position):
+			if not _touch_active and _is_point_inside_board(touch.position) and not _is_over_interactive_button(touch.position):
 				_touch_active = true
 				_touch_index = touch.index
 				_touch_start_pos = touch.position
@@ -337,6 +337,11 @@ func _reset_touch() -> void:
 	_touch_active = false
 	_touch_index = -1
 	_swipe_consumed = false
+
+
+func _is_point_inside_board(viewport_pos: Vector2) -> bool:
+	var local_pos := get_global_transform_with_canvas().affine_inverse() * viewport_pos
+	return Rect2(Vector2.ZERO, size).has_point(local_pos)
 
 
 func _is_over_interactive_button(viewport_pos: Vector2) -> bool:

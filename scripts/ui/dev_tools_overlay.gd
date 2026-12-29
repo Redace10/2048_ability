@@ -33,7 +33,7 @@ func _ready() -> void:
 		queue_free()
 		return
 
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
@@ -73,7 +73,7 @@ func set_feedback(message: String) -> void:
 func _build_ui() -> void:
 	# Dimmed backdrop — clicking outside the card closes the panel.
 	var backdrop := Button.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.flat = true
 	backdrop.focus_mode = Control.FOCUS_NONE
 	var backdrop_style := StyleBoxFlat.new()
@@ -85,7 +85,7 @@ func _build_ui() -> void:
 	add_child(backdrop)
 
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 

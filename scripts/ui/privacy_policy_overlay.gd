@@ -6,9 +6,8 @@ extends Control
 
 signal closed
 
-# Replace with your hosted HTTPS URL (e.g. GitHub Pages docs/privacy-policy.html)
-# before publishing on Google Play.
-const PRIVACY_POLICY_URL := ""
+# Hosted GitHub Pages Privacy Policy URL (Redace10/2048_ability -> /docs).
+const PRIVACY_POLICY_URL := "https://redace10.github.io/2048_ability/privacy-policy.html"
 
 const POLICY_TEXT := """Effective Date: December 29, 2026
 App: 2048 Ability
@@ -29,11 +28,11 @@ You can reset or delete your Advertising ID and manage ad personalization anytim
 This app is not directed to children under 13 (or the applicable digital consent age in your region), and we do not knowingly collect personal information from children.
 
 5. CONTACT
-For privacy questions, please reach out via the developer contact email listed on the Google Play Store page."""
+For privacy questions, please contact: pcmeow8@gmail.com"""
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
@@ -52,7 +51,7 @@ func close_panel() -> void:
 
 func _build_ui() -> void:
 	var backdrop := Button.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.flat = true
 	backdrop.focus_mode = Control.FOCUS_NONE
 	var backdrop_style := StyleBoxFlat.new()
@@ -64,7 +63,7 @@ func _build_ui() -> void:
 	add_child(backdrop)
 
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 

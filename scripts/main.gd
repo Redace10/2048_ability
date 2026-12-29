@@ -652,6 +652,7 @@ func _show_game_over() -> void:
 	_game_over_share_feedback.visible = false
 	if ad_service != null:
 		ad_service.refresh_wifi_status()
+		ad_service.preload_rewarded_if_needed()
 	_refresh_game_over_revive_ui()
 	_game_over_overlay.visible = true
 	_hud.set_status("No moves left!")
@@ -663,8 +664,14 @@ func _setup_ad_service() -> void:
 	ad_service.name = "AdService"
 	add_child(ad_service)
 	ad_service.rewarded_ad_completed.connect(_on_rewarded_ad_completed)
+	ad_service.rewarded_ad_ready_changed.connect(_on_rewarded_ad_ready_changed)
 	ad_service.wifi_status_changed.connect(_on_wifi_status_changed)
 	_refresh_banner_slot_visibility()
+
+
+func _on_rewarded_ad_ready_changed(_is_ready: bool) -> void:
+	if _is_game_over:
+		_refresh_game_over_revive_ui()
 
 
 func _on_wifi_status_changed(_is_wifi: bool) -> void:
@@ -702,11 +709,12 @@ func _refresh_game_over_revive_ui() -> void:
 	_game_over_undo_button.disabled = _is_watching_revive_ad
 	_game_over_undo_button.text = "Undo Last Move (%d)" % powerup_manager.get_count(PowerupTypes.Type.UNDO)
 
-	# Watch Ad (+1 All) is only available when connected to Wi-Fi and once per game.
+	# Watch Ad (+1 All) is available once per game whenever connected to Wi-Fi.
+	# Keep the button clickable even while the ad finishes preloading (tapping queues auto-show).
 	_game_over_ad_revive_button.visible = wifi_on and (not has_used_ad_revive)
-	var ad_ready: bool = ad_service != null and bool(ad_service.is_rewarded_ad_ready())
-	_game_over_ad_revive_button.disabled = _is_watching_revive_ad or not ad_ready
-	_game_over_ad_revive_button.text = "Watching Ad..." if _is_watching_revive_ad else "Watch Ad: +1 All & Continue"
+	var can_request: bool = ad_service != null and bool(ad_service.can_request_rewarded_ad())
+	_game_over_ad_revive_button.disabled = _is_watching_revive_ad or not can_request
+	_game_over_ad_revive_button.text = "Loading Ad..." if _is_watching_revive_ad else "Watch Ad: +1 All & Continue"
 	_game_over_ad_used_label.visible = has_used_ad_revive
 
 	_retry_button.disabled = _is_watching_revive_ad
@@ -727,8 +735,6 @@ func _on_watch_ad_revive_pressed() -> void:
 		return
 	_is_watching_revive_ad = true
 	_game_over_share_feedback.visible = false
-	if ad_service != null:
-		ad_service.refresh_wifi_status()
 	_refresh_game_over_revive_ui()
 	ad_service.show_rewarded_ad()
 
@@ -736,7 +742,7 @@ func _on_watch_ad_revive_pressed() -> void:
 func _on_rewarded_ad_completed(earned_reward: bool) -> void:
 	_is_watching_revive_ad = false
 	if not earned_reward:
-		_game_over_share_feedback.text = "Watch the full ad to earn +1 all powerups."
+		_game_over_share_feedback.text = "Ad not completed — tap Watch Ad to try again."
 		_game_over_share_feedback.visible = true
 		_refresh_game_over_revive_ui()
 		return
@@ -1040,12 +1046,21 @@ func _apply_overlay_styles() -> void:
 	_game_over_undo_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#3a99c2"), Color("#1f5e78"), 16, 6))
 	_game_over_undo_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#236b8a"), Color("#17495e"), 16, 2))
 	_game_over_undo_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#3a99c2"), Color("#1f5e78"), 16, 6))
+	_game_over_undo_button.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(Color("#e6d5c7"), 16, 2, Color("#d4bfb0")))
+	_game_over_undo_button.add_theme_color_override("font_color", Color("#fffaf5"))
+	_game_over_undo_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	_game_over_undo_button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	_game_over_undo_button.add_theme_color_override("font_disabled_color", Color("#5c4749"))
 
 	_game_over_ad_revive_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(Color("#3d9970"), Color("#296b4e"), 16, 6))
 	_game_over_ad_revive_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#4bad81"), Color("#296b4e"), 16, 6))
 	_game_over_ad_revive_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#2f7a58"), Color("#1e523b"), 16, 2))
 	_game_over_ad_revive_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#4bad81"), Color("#296b4e"), 16, 6))
 	_game_over_ad_revive_button.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(Color("#e6d5c7"), 16, 2, Color("#d4bfb0")))
+	_game_over_ad_revive_button.add_theme_color_override("font_color", Color("#fffaf5"))
+	_game_over_ad_revive_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	_game_over_ad_revive_button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	_game_over_ad_revive_button.add_theme_color_override("font_disabled_color", Color("#5c4749"))
 
 	_game_over_share_button.text = ""
 	_game_over_share_button.icon = null
