@@ -25,6 +25,23 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.992157, 0.964706, 0.933333, 1)
 
+[node name="AdBannerSlot" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 100.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="AdBannerLabel" type="Label" parent="AdBannerSlot"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.541176, 0.439216, 0.447059, 0.8)
+theme_override_font_sizes/font_size = 22
+text = "AD BANNER SLOT (TOP)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="SafeMargin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -34,9 +51,9 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 48
-theme_override_constants/margin_top = 48
+theme_override_constants/margin_top = 120
 theme_override_constants/margin_right = 48
-theme_override_constants/margin_bottom = 48
+theme_override_constants/margin_bottom = 36
 
 [node name="CenterVBox" type="VBoxContainer" parent="SafeMargin"]
 custom_minimum_size = Vector2(920, 0)
@@ -139,17 +156,19 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="StatusLabel" type="Label" parent="SafeMargin/CenterVBox/HUD/ActionRow"]
+[node name="Spacer" type="Control" parent="SafeMargin/CenterVBox/HUD/ActionRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.419608, 0.32549, 0.333333, 1)
-theme_override_font_sizes/font_size = 28
-text = "Swipe or use Arrow Keys / WASD"
-autowrap_mode = 2
+mouse_filter = 2
+
+[node name="ShareButton" type="Button" parent="SafeMargin/CenterVBox/HUD/ActionRow"]
+custom_minimum_size = Vector2(74, 74)
+layout_mode = 2
+tooltip_text = "Share score & board"
+text = ""
 
 [node name="NewGameButton" type="Button" parent="SafeMargin/CenterVBox/HUD/ActionRow"]
-custom_minimum_size = Vector2(230, 74)
+custom_minimum_size = Vector2(214, 74)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
 theme_override_font_sizes/font_size = 30
@@ -202,20 +221,123 @@ horizontal_alignment = 1
 [node name="FinalScoreLabel" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.419608, 0.32549, 0.333333, 1)
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 36
 text = "Score: 0  |  Best: 0"
 horizontal_alignment = 1
 
-[node name="RetryButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
-custom_minimum_size = Vector2(320, 88)
+[node name="ReviveButtons" type="VBoxContainer" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_constants/separation = 16
+
+[node name="UndoReviveButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox/ReviveButtons"]
+visible = false
+custom_minimum_size = Vector2(460, 80)
+layout_mode = 2
 theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 30
+text = "Undo Last Move (1)"
+
+[node name="WatchAdReviveButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox/ReviveButtons"]
+custom_minimum_size = Vector2(460, 82)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
+theme_override_font_sizes/font_size = 28
+text = "Watch Ad: +1 All & Continue"
+
+[node name="AdUsedLabel" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox/ReviveButtons"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.541176, 0.439216, 0.447059, 1)
+theme_override_font_sizes/font_size = 24
+text = "Ad Revive already used this game"
+horizontal_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="ShareButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox/ButtonRow"]
+custom_minimum_size = Vector2(88, 88)
+layout_mode = 2
+tooltip_text = "Share score & board"
+text = ""
+
+[node name="RetryButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox/ButtonRow"]
+custom_minimum_size = Vector2(280, 88)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
+theme_override_font_sizes/font_size = 34
 text = "Try Again"
 
+[node name="ShareFeedbackLabel" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/GameOverOverlay/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.184314, 0.478431, 0.345098, 1)
+theme_override_font_sizes/font_size = 28
+text = "Copied score to clipboard!"
+horizontal_alignment = 1
+
+[node name="NewGameConfirmOverlay" type="PanelContainer" parent="SafeMargin/CenterVBox/BoardFrame"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay"]
+layout_mode = 2
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 48
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 32
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.239216, 0.172549, 0.180392, 1)
+theme_override_font_sizes/font_size = 64
+text = "Start New Game?"
+horizontal_alignment = 1
+
+[node name="MessageLabel" type="Label" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.419608, 0.32549, 0.333333, 1)
+theme_override_font_sizes/font_size = 32
+text = "Your current board and progress will be deleted. Are you sure?"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ButtonRow" type="HBoxContainer" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="CancelButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay/Margin/VBox/ButtonRow"]
+custom_minimum_size = Vector2(260, 84)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.239216, 0.172549, 0.180392, 1)
+theme_override_font_sizes/font_size = 34
+text = "Cancel"
+
+[node name="ConfirmButton" type="Button" parent="SafeMargin/CenterVBox/BoardFrame/NewGameConfirmOverlay/Margin/VBox/ButtonRow"]
+custom_minimum_size = Vector2(280, 84)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.976471, 0.964706, 0.94902, 1)
+theme_override_font_sizes/font_size = 34
+text = "New Game"
+
 [node name="PowerupDock" type="PanelContainer" parent="SafeMargin/CenterVBox"]
-custom_minimum_size = Vector2(920, 152)
+custom_minimum_size = Vector2(920, 386)
 layout_mode = 2
 script = ExtResource("4_dock")
 
@@ -230,27 +352,161 @@ theme_override_constants/margin_bottom = 16
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="TargetingBar" type="HBoxContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox"]
-visible = false
+[node name="ButtonGrid" type="GridContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 14
+columns = 3
 
-[node name="PromptLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/TargetingBar"]
+[node name="BottomTray" type="Control" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox"]
+custom_minimum_size = Vector2(0, 134)
+layout_mode = 2
+
+[node name="IdleHintPanel" type="PanelContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/IdleHintPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="HintLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/IdleHintPanel/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.541176, 0.439216, 0.447059, 1)
+theme_override_font_sizes/font_size = 22
+text = "Tap a powerup icon to use it, or tap (i) for details & how to earn more."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="InfoPanel" type="PanelContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="HBox" type="HBoxContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="IconBadge" type="PanelContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox"]
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="Center" type="CenterContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox/IconBadge"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="IconRect" type="TextureRect" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox/IconBadge/Center"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextVBox" type="VBoxContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 3
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox/TextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.239216, 0.172549, 0.180392, 1)
+theme_override_font_sizes/font_size = 24
+text = "Powerup"
+
+[node name="DescLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox/TextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.321569, 0.247059, 0.254902, 1)
+theme_override_font_sizes/font_size = 20
+text = "Description"
+autowrap_mode = 2
+
+[node name="EarnLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox/TextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.180392, 0.52549, 0.670588, 1)
+theme_override_font_sizes/font_size = 20
+text = "Get +1: Combine two 64 tiles into 128"
+autowrap_mode = 2
+
+[node name="CloseButton" type="Button" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/InfoPanel/Margin/HBox"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 26
+text = "X"
+
+[node name="TargetingPanel" type="PanelContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/TargetingPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="TargetingBar" type="HBoxContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/TargetingPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PromptLabel" type="Label" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/TargetingPanel/Margin/TargetingBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.239216, 0.172549, 0.180392, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 text = "Select a target..."
 autowrap_mode = 2
 
-[node name="CancelButton" type="Button" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/TargetingBar"]
-custom_minimum_size = Vector2(160, 56)
+[node name="ConfirmButton" type="Button" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/TargetingPanel/Margin/TargetingBar"]
+custom_minimum_size = Vector2(156, 64)
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 25
+text = "Confirm"
+
+[node name="CancelButton" type="Button" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox/BottomTray/TargetingPanel/Margin/TargetingBar"]
+custom_minimum_size = Vector2(138, 64)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 25
 text = "Cancel"
 
-[node name="ButtonRow" type="HBoxContainer" parent="SafeMargin/CenterVBox/PowerupDock/Margin/VBox"]
+[node name="PrivacyPolicyButton" type="Button" parent="SafeMargin/CenterVBox"]
+custom_minimum_size = Vector2(220, 38)
 layout_mode = 2
-theme_override_constants/separation = 14
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.541176, 0.439216, 0.447059, 0.9)
+theme_override_colors/font_hover_color = Color(0.239216, 0.172549, 0.180392, 1)
+theme_override_colors/font_pressed_color = Color(0.878431, 0.427451, 0.32549, 1)
+theme_override_font_sizes/font_size = 22
+text = "Privacy Policy"
+flat = true

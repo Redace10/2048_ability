@@ -1,6 +1,7 @@
 extends SceneTree
-## Comprehensive tests for Phase 5: all 5 powerups, targeting state machine,
-## BoardModel mutations, edge-case guards, and Main UI/save integration.
+## Comprehensive tests for all 6 powerups, SVG icon loading, PowerupDock info
+## buttons/panel, targeting state machine, BoardModel mutations, edge-case
+## guards, and Main UI/save integration.
 
 const TEST_SAVE_PATH := "user://test_phase5_save.json"
 
@@ -13,13 +14,17 @@ func _init() -> void:
 
 
 func _run_tests() -> void:
-	print("=== Running Phase 5 Powerup Tests ===")
-	_test_board_swap_rows()
+	print("=== Running Powerup Tests (All 6 Powerups + Icons + Info) ===")
+	_test_board_swap_tiles()
 	_test_board_delete_value_and_empty_guard()
 	_test_board_delete_row_and_col()
 	_test_board_move_tile()
+	_test_board_delete_square_2x2()
 	_test_powerup_manager_targeting_flows()
-	await _test_main_all_powerups_and_save()
+	_test_tile_theme_distinct_colors_up_to_131072()
+	_test_legacy_swap_rows_save_migration()
+	await _test_main_merge_unlocks_and_anti_farming()
+	await _test_main_all_powerups_icons_info_and_save()
 
 	SaveManager.delete_save(TEST_SAVE_PATH)
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
@@ -35,7 +40,7 @@ func _assert(condition: bool, message: String) -> void:
 		print("  [FAIL] " + message)
 
 
-func _test_board_swap_rows() -> void:
+func _test_board_swap_tiles() -> void:
 	var board := BoardModel.new()
 	board.load_values_matrix([
 		[2, 4, 0, 0],
@@ -44,22 +49,24 @@ func _test_board_swap_rows() -> void:
 		[0, 0, 0, 0],
 	])
 
-	var same := board.swap_rows(0, 0)
-	_assert(not bool(same["applied"]), "swapping a row with itself must fail")
+	var same := board.swap_tiles(0, 0, 0, 0)
+	_assert(not bool(same["applied"]), "swapping a tile with itself must fail")
 
-	var both_empty := board.swap_rows(1, 3)
-	_assert(not bool(both_empty["applied"]), "swapping two empty rows must fail")
+	var with_empty := board.swap_tiles(0, 0, 1, 1)
+	_assert(not bool(with_empty["applied"]), "swapping a tile with an empty cell must fail")
 
-	var ok := board.swap_rows(0, 2)
-	_assert(bool(ok["applied"]), "swapping row 0 and row 2 should succeed")
-	_assert((ok["movements"] as Array).size() == 4, "4 tiles moved between row 0 and row 2")
-	_assert(board.get_values_matrix() == [
-		[8, 0, 16, 0],
-		[0, 0, 0, 0],
-		[2, 4, 0, 0],
-		[0, 0, 0, 0],
-	], "row 0 and row 2 tiles should be swapped")
-	_assert(board.get_tile(0, 0).row == 0 and board.get_tile(2, 0).row == 2, "BoardTile.row should update after swap")
+	var both_empty := board.swap_tiles(1, 0, 3, 3)
+	_assert(not bool(both_empty["applied"]), "swapping two empty cells must fail")
+
+	var id_a := board.get_tile(0, 0).id
+	var id_b := board.get_tile(2, 2).id
+	var ok := board.swap_tiles(0, 0, 2, 2)
+	_assert(bool(ok["applied"]), "swapping (0,0) and (2,2) should succeed")
+	_assert((ok["movements"] as Array).size() == 2, "2 tiles moved during swap_tiles")
+	_assert(board.get_tile(0, 0).value == 16 and board.get_tile(0, 0).id == id_b, "(0,0) now holds tile 16")
+	_assert(board.get_tile(2, 2).value == 2 and board.get_tile(2, 2).id == id_a, "(2,2) now holds tile 2")
+	_assert(board.get_tile(0, 0).row == 0 and board.get_tile(0, 0).col == 0, "swapped tile A coords updated")
+	_assert(board.get_tile(2, 2).row == 2 and board.get_tile(2, 2).col == 2, "swapped tile B coords updated")
 
 
 func _test_board_delete_value_and_empty_guard() -> void:
@@ -110,7 +117,7 @@ func _test_board_delete_row_and_col() -> void:
 	])
 
 	_assert(not bool(board.delete_row(1)["applied"]), "deleting empty row must fail")
-	_assert(not bool(board.delete_col(2)["applied"]) == false, "col 2 has 8 so delete_col(2) succeeds")
+	_assert(bool(board.delete_col(2)["applied"]), "col 2 has 8 so delete_col(2) succeeds")
 
 	board.load_values_matrix([
 		[2, 4, 8, 16],
@@ -147,10 +154,50 @@ func _test_board_move_tile() -> void:
 	_assert(board.get_tile(3, 3).row == 3 and board.get_tile(3, 3).col == 3, "tile coords updated")
 
 
+func _test_board_delete_square_2x2() -> void:
+	var board := BoardModel.new()
+	board.set_seed(23)
+	board.load_values_matrix([
+		[2, 4, 0, 0],
+		[8, 16, 0, 0],
+		[0, 0, 32, 0],
+		[0, 0, 0, 0],
+	])
+
+	_assert(not bool(board.delete_square_2x2(3, 0)["applied"]), "out-of-bounds 2x2 origin (3,0) must fail")
+	_assert(not bool(board.delete_square_2x2(0, 2)["applied"]), "empty 2x2 square at (0,2) must fail")
+
+	var res := board.delete_square_2x2(0, 0, true)
+	_assert(bool(res["applied"]), "deleting non-empty top-left 2x2 should succeed")
+	_assert((res["removed_ids"] as Array).size() == 4, "top-left 2x2 should remove all 4 tiles")
+	_assert(res["spawned_tile"] == null, "tile at (2,2) remains so no fallback spawn")
+	_assert(board.get_values_matrix() == [
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 32, 0],
+		[0, 0, 0, 0],
+	], "only the 2x2 region should be cleared")
+
+	# Clearing the final remaining tile inside a 2x2 triggers the empty-board guard.
+	var wipe := board.delete_square_2x2(2, 2, true)
+	_assert(bool(wipe["applied"]) and (wipe["removed_ids"] as Array).size() == 1, "clearing bottom-right 2x2 removes 32")
+	_assert(wipe["spawned_tile"] != null and board.get_all_tiles().size() == 1, "empty-board guard spawns 1 tile after 2x2 wipe")
+
+
 func _test_powerup_manager_targeting_flows() -> void:
 	var board := BoardModel.new()
 	var history := UndoHistory.new()
 	var mgr := PowerupManager.new()
+	mgr.add_all_charges(1)
+
+	# Swap tiles requires at least 2 tiles.
+	board.load_values_matrix([
+		[2, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	_assert(not mgr.can_activate(PowerupTypes.Type.SWAP_TILES, board, history), "SWAP_TILES unavailable with only 1 tile")
 
 	board.load_values_matrix([
 		[2, 4, 2, 0],
@@ -159,34 +206,47 @@ func _test_powerup_manager_targeting_flows() -> void:
 		[0, 0, 0, 0],
 	])
 
-	# Swap rows: select row 0 -> tap row 0 again to deselect -> pick row 0 then row 1 -> execute.
-	var start_swap := mgr.begin_targeting(PowerupTypes.Type.SWAP_ROWS, board, history)
-	_assert(start_swap["status"] == "targeting", "SWAP_ROWS enters targeting")
+	# Swap tiles: empty cell rejected -> select (0,0) -> tap same to deselect -> pick (0,0) then (1,1) -> Confirm -> execute.
+	var start_swap := mgr.begin_targeting(PowerupTypes.Type.SWAP_TILES, board, history)
+	_assert(start_swap["status"] == "targeting" and not mgr.can_confirm_target(), "SWAP_TILES enters targeting with confirm disabled initially")
+	var empty_swap := mgr.handle_cell_click(3, 3, board)
+	_assert(empty_swap["action"] == "invalid", "tapping empty cell in SWAP_TILE_1 is rejected")
 	mgr.handle_cell_click(0, 0, board)
-	_assert(mgr.target_mode == PowerupManager.TargetMode.SWAP_ROW_2 and mgr.selected_row == 0, "first click selects row 0")
-	mgr.handle_cell_click(0, 2, board)
-	_assert(mgr.target_mode == PowerupManager.TargetMode.SWAP_ROW_1 and mgr.selected_row == -1, "tapping same row deselects")
+	_assert(mgr.target_mode == PowerupManager.TargetMode.SWAP_TILE_2 and mgr.selected_source == Vector2i(0, 0), "first click selects tile (0,0)")
 	mgr.handle_cell_click(0, 0, board)
-	var swap_exec := mgr.handle_cell_click(1, 1, board)
-	_assert(swap_exec["action"] == "execute" and int(swap_exec["row_a"]) == 0 and int(swap_exec["row_b"]) == 1, "second row click emits execute")
+	_assert(mgr.target_mode == PowerupManager.TargetMode.SWAP_TILE_1 and mgr.selected_source == Vector2i(-1, -1), "tapping same tile deselects")
+	mgr.handle_cell_click(0, 0, board)
+	var empty_second := mgr.handle_cell_click(2, 2, board)
+	_assert(empty_second["action"] == "invalid", "tapping empty cell in SWAP_TILE_2 is rejected")
+	var swap_preview := mgr.handle_cell_click(1, 1, board)
+	_assert(swap_preview["action"] == "updated" and mgr.target_mode == PowerupManager.TargetMode.SWAP_TILE_CONFIRM and mgr.can_confirm_target(), "second tile click enters SWAP_TILE_CONFIRM")
+	var swap_exec := mgr.confirm_current_target(board)
+	_assert(
+		swap_exec["action"] == "execute"
+		and int(swap_exec["row_a"]) == 0 and int(swap_exec["col_a"]) == 0
+		and int(swap_exec["row_b"]) == 1 and int(swap_exec["col_b"]) == 1,
+		"Confirm emits SWAP_TILES execute"
+	)
 	_assert(not mgr.is_targeting(), "targeting clears after emitting execute")
-	_assert(mgr.get_count(PowerupTypes.Type.SWAP_ROWS) == 1, "manager itself does not deduct before execution")
+	_assert(mgr.get_count(PowerupTypes.Type.SWAP_TILES) == 1, "manager itself does not deduct before execution")
 
-	# Delete value: tap 4 -> preview 4 -> tap 2 -> switch preview to 2 -> tap another 2 -> execute.
+	# Delete value: tap 4 -> preview 4 -> tap 2 -> switch preview to 2 -> Confirm -> execute.
 	mgr.begin_targeting(PowerupTypes.Type.DELETE_VALUE, board, history)
 	mgr.handle_cell_click(0, 1, board)
-	_assert(mgr.selected_value == 4, "first click previews value 4")
+	_assert(mgr.selected_value == 4 and mgr.can_confirm_target(), "first click previews value 4 and enables confirm")
 	mgr.handle_cell_click(0, 0, board)
 	_assert(mgr.selected_value == 2, "clicking another value switches preview to 2")
-	var del_exec := mgr.handle_cell_click(0, 2, board)
-	_assert(del_exec["action"] == "execute" and int(del_exec["value"]) == 2, "tapping matching value confirms delete")
+	var del_exec := mgr.confirm_current_target(board)
+	_assert(del_exec["action"] == "execute" and int(del_exec["value"]) == 2, "Confirm executes DELETE_VALUE")
 
-	# Delete row/col: empty row rejected, non-empty col accepted.
+	# Delete row/col: empty row rejected, non-empty col enters confirm -> Confirm -> execute.
 	mgr.begin_targeting(PowerupTypes.Type.DELETE_ROW_COL, board, history)
 	var empty_row := mgr.handle_line_click(true, 3, board)
 	_assert(empty_row["action"] == "invalid", "empty row click is rejected")
-	var valid_col := mgr.handle_line_click(false, 1, board)
-	_assert(valid_col["action"] == "execute" and not bool(valid_col["is_row"]) and int(valid_col["index"]) == 1, "non-empty col click executes")
+	var col_preview := mgr.handle_line_click(false, 1, board)
+	_assert(col_preview["action"] == "updated" and mgr.can_confirm_target(), "non-empty col click enters confirm state")
+	var valid_col := mgr.confirm_current_target(board)
+	_assert(valid_col["action"] == "execute" and not bool(valid_col["is_row"]) and int(valid_col["index"]) == 1, "Confirm executes DELETE_ROW_COL")
 
 	# Move tile: disabled on full board.
 	var full_board := BoardModel.new()
@@ -198,15 +258,135 @@ func _test_powerup_manager_targeting_flows() -> void:
 	])
 	_assert(not mgr.can_activate(PowerupTypes.Type.MOVE_TILE, full_board, history), "MOVE_TILE unavailable when board has 0 empty cells")
 
-	# Move tile on board with empty cells.
+	# Move tile on board with empty cells: source -> dest preview -> Confirm -> execute.
 	mgr.begin_targeting(PowerupTypes.Type.MOVE_TILE, board, history)
 	mgr.handle_cell_click(0, 0, board)
-	_assert(mgr.selected_source == Vector2i(0, 0), "source tile selected")
-	var move_exec := mgr.handle_cell_click(3, 3, board)
-	_assert(move_exec["action"] == "execute" and int(move_exec["to_row"]) == 3 and int(move_exec["to_col"]) == 3, "empty cell tap executes move")
+	_assert(mgr.selected_source == Vector2i(0, 0) and not mgr.can_confirm_target(), "source tile selected")
+	var move_preview := mgr.handle_cell_click(3, 3, board)
+	_assert(move_preview["action"] == "updated" and mgr.can_confirm_target(), "empty cell tap enters MOVE_CONFIRM")
+	var move_exec := mgr.confirm_current_target(board)
+	_assert(move_exec["action"] == "execute" and int(move_exec["to_row"]) == 3 and int(move_exec["to_col"]) == 3, "Confirm executes MOVE_TILE")
+
+	# Delete 2x2 square: empty bottom-right rejected; top-left previews; right edge clamps; Confirm executes.
+	mgr.begin_targeting(PowerupTypes.Type.DELETE_SQUARE_2X2, board, history)
+	var empty_sq := mgr.handle_cell_click(3, 3, board)
+	_assert(empty_sq["action"] == "invalid", "empty 2x2 square at clamped (2,2) is rejected")
+	var preview_sq := mgr.handle_cell_click(0, 0, board)
+	_assert(preview_sq["action"] == "updated" and mgr.selected_square == Vector2i(0, 0) and mgr.can_confirm_target(), "tapping (0,0) previews top-left 2x2")
+	mgr.handle_cell_click(0, 3, board) # clamps to (top_row=0, left_col=2) which contains (0,2)=2
+	_assert(mgr.selected_square == Vector2i(2, 0), "tapping right edge (0,3) clamps to 2x2 origin (left_col=2, top_row=0)")
+	var confirm_exec := mgr.confirm_current_target(board)
+	_assert(
+		confirm_exec["action"] == "execute"
+		and int(confirm_exec["top_row"]) == 0 and int(confirm_exec["left_col"]) == 2,
+		"confirm_current_target executes selected 2x2 square"
+	)
+
+	# Undo enters UNDO_CONFIRM with Confirm enabled immediately.
+	history.push_snapshot(board.to_dict())
+	var undo_start := mgr.begin_targeting(PowerupTypes.Type.UNDO, board, history)
+	_assert(undo_start["status"] == "targeting" and mgr.can_confirm_target(), "UNDO enters UNDO_CONFIRM with Confirm enabled")
+	var undo_exec := mgr.confirm_current_target(board)
+	_assert(undo_exec["action"] == "execute" and undo_exec["type"] == PowerupTypes.Type.UNDO, "Confirm executes UNDO")
 
 
-func _test_main_all_powerups_and_save() -> void:
+func _test_tile_theme_distinct_colors_up_to_131072() -> void:
+	var values := [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]
+	var seen: Dictionary = {}
+	for v in values:
+		var col := TileTheme.get_tile_bg_color(v)
+		var key := col.to_html(false)
+		_assert(not seen.has(key), "tile %d color %s must be unique (not shared with %s)" % [v, key, str(seen.get(key, ""))])
+		seen[key] = v
+
+	var c131072 := TileTheme.get_tile_bg_color(131072)
+	_assert(c131072 == TileTheme.SUPER_TILE_COLOR, "131072 must use the existing darkest color (#2c1e22)")
+	for v in values:
+		if v != 131072:
+			_assert(c131072.get_luminance() < TileTheme.get_tile_bg_color(v).get_luminance(), "131072 should be darker than tile %d" % v)
+
+
+func _test_legacy_swap_rows_save_migration() -> void:
+	var mgr := PowerupManager.new()
+	mgr.load_from_dict({
+		"undo": 2,
+		"swap_rows": 4,
+		"delete_value": 0,
+		"delete_row_col": 1,
+		"move_tile": 3,
+	})
+	_assert(mgr.get_count(PowerupTypes.Type.SWAP_TILES) == 4, "legacy swap_rows charge migrates to SWAP_TILES")
+	_assert(mgr.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 0, "new DELETE_SQUARE_2X2 defaults to starting charge 0")
+
+
+func _test_main_merge_unlocks_and_anti_farming() -> void:
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	var main := main_scene.instantiate()
+	main.save_path = ""
+	main.auto_load_on_ready = false
+	root.add_child(main)
+	await process_frame
+
+	# All powerups start locked at 0 until earned by combining tiles.
+	for p_type in PowerupTypes.ALL_TYPES:
+		_assert(main.powerup_manager.get_count(p_type) == 0, "fresh game starts with 0 charges for %s" % PowerupTypes.get_display_name(p_type))
+
+	# Test each unlock tier:
+	# 128 -> Undo | 256 -> Swap Tiles & Move Tile | 512 -> Delete Number, Clear Row/Col & Clear 2x2.
+	var tiers := [
+		[64, [PowerupTypes.Type.UNDO]],
+		[128, [PowerupTypes.Type.SWAP_TILES, PowerupTypes.Type.MOVE_TILE]],
+		[256, [PowerupTypes.Type.DELETE_VALUE, PowerupTypes.Type.DELETE_ROW_COL, PowerupTypes.Type.DELETE_SQUARE_2X2]],
+	]
+	for entry in tiers:
+		var half_val: int = entry[0]
+		var expected_types: Array = entry[1]
+		var prev_score: int = main.board.score
+		var prev_counts: Dictionary = {}
+		for p_type in PowerupTypes.ALL_TYPES:
+			prev_counts[p_type] = main.powerup_manager.get_count(p_type)
+		main.board.load_values_matrix([
+			[half_val, half_val, 0, 0],
+			[0, 0, 0, 0],
+			[0, 0, 0, 0],
+			[0, 0, 0, 0],
+		])
+		main.board.score = prev_score
+		main.get_node("SafeMargin/CenterVBox/BoardFrame/BoardView").sync_from_model(main.board, false)
+		await main.perform_move(BoardModel.Direction.LEFT, false)
+		for expected_type in expected_types:
+			_assert(
+				main.powerup_manager.get_count(expected_type) == int(prev_counts[expected_type]) + 1,
+				"combining %d+%d -> %d grants +1 %s" % [half_val, half_val, half_val * 2, PowerupTypes.get_display_name(expected_type)]
+			)
+
+	# Anti-Undo-farming check: Undoing a 64+64->128 merge and replaying it must NOT grant a duplicate Undo.
+	var score_before_farm: int = main.board.score
+	main.board.load_values_matrix([
+		[64, 64, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+		[0, 0, 0, 0],
+	])
+	main.board.score = score_before_farm
+	main.max_score_this_run = score_before_farm
+	main.get_node("SafeMargin/CenterVBox/BoardFrame/BoardView").sync_from_model(main.board, false)
+	var undo_before_merge: int = main.powerup_manager.get_count(PowerupTypes.Type.UNDO)
+	await main.perform_move(BoardModel.Direction.LEFT, false)
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == undo_before_merge + 1, "first 128 merge grants +1 Undo")
+
+	_assert(main.activate_powerup(PowerupTypes.Type.UNDO), "select UNDO powerup")
+	var undo_step: Dictionary = main.powerup_manager.confirm_current_target(main.board)
+	_assert(await main.execute_powerup_action(undo_step, false), "confirm UNDO to revert 128 merge")
+	var undo_after_revert: int = main.powerup_manager.get_count(PowerupTypes.Type.UNDO)
+	await main.perform_move(BoardModel.Direction.LEFT, false)
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == undo_after_revert, "replaying undone 128 merge must NOT farm another Undo")
+
+	main.queue_free()
+	await process_frame
+
+
+func _test_main_all_powerups_icons_info_and_save() -> void:
 	SaveManager.delete_save(TEST_SAVE_PATH)
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	var main := main_scene.instantiate()
@@ -215,41 +395,78 @@ func _test_main_all_powerups_and_save() -> void:
 	root.add_child(main)
 	await process_frame
 
-	# Verify starting kit = 1 of each powerup.
-	for p_type in PowerupTypes.ALL_TYPES:
-		_assert(main.powerup_manager.get_count(p_type) == 1, "starting kit has 1 charge for %s" % PowerupTypes.get_display_name(p_type))
+	var dock := main.get_node("SafeMargin/CenterVBox/PowerupDock") as PowerupDock
+	_assert(dock != null, "PowerupDock exists in main scene")
 
-	# Controlled board to exercise all 5 powerups through Main.
+	# Verify starting charges = 0 for all 6 powerups, icons loaded, and info buttons present.
+	_assert(PowerupTypes.ALL_TYPES.size() == 6, "there should be exactly 6 powerups")
+	for p_type in PowerupTypes.ALL_TYPES:
+		_assert(main.powerup_manager.get_count(p_type) == 0, "fresh game starts with 0 charges for %s" % PowerupTypes.get_display_name(p_type))
+		var p_btn := dock.get_powerup_button(p_type)
+		var icon_rect := dock.get_powerup_icon_rect(p_type)
+		var info_btn := dock.get_info_button(p_type)
+		_assert(p_btn != null and p_btn.text == "", "powerup button uses icon rather than text for %s" % PowerupTypes.get_display_name(p_type))
+		_assert(icon_rect != null and icon_rect.texture != null, "powerup SVG icon loaded for %s" % PowerupTypes.get_display_name(p_type))
+		_assert(info_btn != null and not info_btn.disabled, "info button exists and is enabled for %s" % PowerupTypes.get_display_name(p_type))
+
+	# Grant 1 of each powerup to exercise all 6 execution flows through Main.
+	main.powerup_manager.add_all_charges(1)
+
+	# Verify info button opens bottom InfoPanel with earn instructions and zero layout shift.
+	var dock_height_idle: float = dock.size.y
+	_assert(not dock.is_info_visible(), "info panel hidden initially")
+	dock.get_info_button(PowerupTypes.Type.DELETE_SQUARE_2X2).pressed.emit()
+	await process_frame
+	_assert(dock.is_info_visible() and dock.get_active_info_type() == int(PowerupTypes.Type.DELETE_SQUARE_2X2), "info button opens info panel for DELETE_SQUARE_2X2")
+	_assert(dock.get_info_earn_text().contains("512"), "info panel explains combining into 512 earns +1")
+	_assert(is_equal_approx(dock.size.y, dock_height_idle), "opening info panel must NOT change dock height")
+	dock.get_info_button(PowerupTypes.Type.SWAP_TILES).pressed.emit()
+	await process_frame
+	_assert(dock.is_info_visible() and dock.get_active_info_type() == int(PowerupTypes.Type.SWAP_TILES), "info button switches info panel to SWAP_TILES")
+	_assert(dock.get_info_earn_text().contains("256"), "info panel explains combining into 256 earns +1")
+	dock.get_info_button(PowerupTypes.Type.SWAP_TILES).pressed.emit()
+	await process_frame
+	_assert(not dock.is_info_visible() and dock.get_active_info_type() == -1, "pressing same info button again closes info panel")
+	_assert(is_equal_approx(dock.size.y, dock_height_idle), "closing info panel keeps dock height constant")
+
+	# Controlled board to exercise all 6 powerups through Main with Confirm button flow.
 	main.board.set_seed(3)
 	main.board.load_values_matrix([
 		[2, 4, 2, 0],
 		[8, 0, 16, 0],
-		[0, 32, 0, 0],
-		[0, 0, 0, 64],
+		[0, 32, 128, 0],
+		[0, 0, 256, 64],
 	])
 	main.get_node("SafeMargin/CenterVBox/BoardFrame/BoardView").sync_from_model(main.board, false)
 
-	# 1) Swap Rows (row 0 <-> row 1)
-	_assert(main.activate_powerup(PowerupTypes.Type.SWAP_ROWS), "activate SWAP_ROWS")
+	# 1) Swap Tiles ((0,0)=2 <-> (1,0)=8) via bottom Confirm button
+	_assert(main.activate_powerup(PowerupTypes.Type.SWAP_TILES), "activate SWAP_TILES")
+	_assert(dock.is_targeting_panel_visible() and dock.get_confirm_button().visible and dock.get_confirm_button().disabled, "Confirm button visible at bottom (disabled until 2 tiles picked)")
+	_assert(is_equal_approx(dock.size.y, dock_height_idle), "entering targeting keeps dock height constant")
 	var step_a: Dictionary = main.powerup_manager.handle_cell_click(0, 0, main.board)
-	_assert(step_a["action"] == "updated", "row 0 selected")
+	_assert(step_a["action"] == "updated", "tile (0,0) selected")
 	var step_b: Dictionary = main.powerup_manager.handle_cell_click(1, 0, main.board)
-	_assert(await main.execute_powerup_action(step_b, false), "SWAP_ROWS executed")
-	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_ROWS) == 0, "SWAP_ROWS charge consumed")
-	_assert(main.board.get_tile(0, 0).value == 8 and main.board.get_tile(1, 0).value == 2, "rows swapped on Main board")
+	_assert(step_b["action"] == "updated" and main.powerup_manager.can_confirm_target(), "second tile enters SWAP_TILE_CONFIRM")
+	var swap_confirmed: Dictionary = main.powerup_manager.confirm_current_target(main.board)
+	_assert(await main.execute_powerup_action(swap_confirmed, false), "SWAP_TILES executed via Confirm")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 0, "SWAP_TILES charge consumed")
+	_assert(main.board.get_tile(0, 0).value == 8 and main.board.get_tile(1, 0).value == 2, "tiles swapped on Main board")
 
-	# 2) Undo via Undo powerup: reverts swap WITHOUT refunding SWAP_ROWS!
+	# 2) Undo via Undo powerup + Confirm: reverts swap WITHOUT refunding SWAP_TILES!
 	_assert(main.activate_powerup(PowerupTypes.Type.UNDO), "activate UNDO powerup")
+	_assert(dock.is_targeting_panel_visible() and not dock.get_confirm_button().disabled, "UNDO enables Confirm button immediately")
+	var undo_confirmed: Dictionary = main.powerup_manager.confirm_current_target(main.board)
+	_assert(await main.execute_powerup_action(undo_confirmed, false), "UNDO executed via Confirm")
 	_assert(main.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 0, "UNDO charge consumed")
-	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_ROWS) == 0, "UNDO must NOT refund spent powerups")
-	_assert(main.board.get_tile(0, 0).value == 2 and main.board.get_tile(1, 0).value == 8, "UNDO reverted the row swap")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 0, "UNDO must NOT refund spent powerups")
+	_assert(main.board.get_tile(0, 0).value == 2 and main.board.get_tile(1, 0).value == 8, "UNDO reverted the tile swap")
 
-	# 3) Delete Value X (clear all 2s)
+	# 3) Delete Number (clear all 2s)
 	_assert(await main.execute_powerup_action({"type": PowerupTypes.Type.DELETE_VALUE, "value": 2}, false), "DELETE_VALUE executed")
 	_assert(main.powerup_manager.get_count(PowerupTypes.Type.DELETE_VALUE) == 0, "DELETE_VALUE charge consumed")
 	_assert(main.board.get_tile(0, 0) == null and main.board.get_tile(0, 2) == null, "both 2s removed")
 
-	# 4) Delete Row/Col (clear row 1)
+	# 4) Clear Row/Col (clear row 1)
 	_assert(await main.execute_powerup_action({"type": PowerupTypes.Type.DELETE_ROW_COL, "is_row": true, "index": 1}, false), "DELETE_ROW_COL executed")
 	_assert(main.powerup_manager.get_count(PowerupTypes.Type.DELETE_ROW_COL) == 0, "DELETE_ROW_COL charge consumed")
 	_assert(main.board.is_row_empty(1), "row 1 cleared")
@@ -263,9 +480,25 @@ func _test_main_all_powerups_and_save() -> void:
 	_assert(main.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 0, "MOVE_TILE charge consumed")
 	_assert(main.board.get_tile(0, 0) != null and main.board.get_tile(0, 0).value == 64, "64 moved to (0,0)")
 
+	# 6) Delete Square of 2x2 (clear bottom-right 2x2 covering (2,2)=128 and (3,2)=256)
+	_assert(await main.execute_powerup_action({
+		"type": PowerupTypes.Type.DELETE_SQUARE_2X2,
+		"top_row": 2, "left_col": 2,
+	}, false), "DELETE_SQUARE_2X2 executed")
+	_assert(main.powerup_manager.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 0, "DELETE_SQUARE_2X2 charge consumed")
+	_assert(main.board.is_square_2x2_empty(2, 2), "bottom-right 2x2 square cleared")
+	_assert(main.board.get_tile(0, 0) != null and main.board.get_tile(0, 0).value == 64, "tiles outside 2x2 remain intact")
+	_assert(main.powerup_manager.get_total_used() == 6, "total powerups used should be 6 after using all 6 powerups")
+	_assert(main.powerup_manager.get_used_count(PowerupTypes.Type.SWAP_TILES) == 1, "SWAP_TILES used count should be 1")
+	_assert(main.powerup_manager.get_used_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 1, "DELETE_SQUARE_2X2 used count should be 1")
+
+	# Info buttons remain clickable even when charges are 0.
+	_assert(not dock.get_info_button(PowerupTypes.Type.UNDO).disabled, "info button remains enabled at 0 charges")
+
 	# Give custom charges, save, reboot Main, and verify powerup charges persist!
-	main.powerup_manager.set_count(PowerupTypes.Type.SWAP_ROWS, 3)
+	main.powerup_manager.set_count(PowerupTypes.Type.SWAP_TILES, 3)
 	main.powerup_manager.set_count(PowerupTypes.Type.MOVE_TILE, 2)
+	main.powerup_manager.set_count(PowerupTypes.Type.DELETE_SQUARE_2X2, 5)
 	main.save_current_state()
 	main.queue_free()
 	await process_frame
@@ -276,7 +509,9 @@ func _test_main_all_powerups_and_save() -> void:
 	root.add_child(main2)
 	await process_frame
 
-	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.SWAP_ROWS) == 3, "saved SWAP_ROWS count restored")
+	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.SWAP_TILES) == 3, "saved SWAP_TILES count restored")
 	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.MOVE_TILE) == 2, "saved MOVE_TILE count restored")
+	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.DELETE_SQUARE_2X2) == 5, "saved DELETE_SQUARE_2X2 count restored")
 	_assert(main2.powerup_manager.get_count(PowerupTypes.Type.UNDO) == 0, "saved UNDO=0 count restored")
+	_assert(main2.powerup_manager.get_total_used() == 6, "saved total powerups used restored to 6")
 	main2.queue_free()

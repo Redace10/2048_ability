@@ -205,6 +205,28 @@ func highlight_row(row: int, border_color: Color) -> void:
 	highlight_cells(cells, border_color)
 
 
+func highlight_col(col: int, border_color: Color) -> void:
+	var cells: Array[Vector2i] = []
+	for r in range(GRID_SIZE):
+		cells.append(Vector2i(col, r))
+	highlight_cells(cells, border_color)
+
+
+func highlight_square_2x2(top_row: int, left_col: int, border_color: Color) -> void:
+	if top_row < 0 or top_row > GRID_SIZE - 2 or left_col < 0 or left_col > GRID_SIZE - 2:
+		return
+	var fill := Color(border_color.r, border_color.g, border_color.b, 0.20)
+	var style := TileTheme.make_rounded_style(fill, 22, 6, border_color)
+	var frame := Panel.new()
+	var top_left := get_cell_position(left_col, top_row)
+	var span := CELL_SIZE * 2.0 + GAP
+	frame.position = top_left - Vector2(6.0, 6.0)
+	frame.size = Vector2(span + 12.0, span + 12.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", style)
+	_highlight_layer.add_child(frame)
+
+
 func highlight_tiles(tile_ids: Array[int], border_color: Color) -> void:
 	for tid in tile_ids:
 		var view := _tile_nodes.get(tid) as TileView

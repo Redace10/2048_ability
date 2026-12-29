@@ -1,17 +1,43 @@
 class_name PowerupDock
 extends PanelContainer
-## Bottom powerup action bar displaying all 5 tactical powerups, their charge
-## counts, active targeting highlight, and an inline Cancel targeting bar.
+## Bottom powerup action bar displaying all 6 tactical powerups as icon buttons
+## with charge count badges, unlock tile hints, and per-powerup info ("i") buttons.
+## Uses a fixed-height BottomTray below the icons so toggling info or targeting
+## (Confirm / Cancel) never shifts or rearranges the layout.
 
 signal powerup_pressed(p_type: PowerupTypes.Type)
 signal cancel_pressed
+signal confirm_pressed
+signal info_toggled(p_type: PowerupTypes.Type, shown: bool)
 
-@onready var _targeting_bar: HBoxContainer = $Margin/VBox/TargetingBar
-@onready var _prompt_label: Label = $Margin/VBox/TargetingBar/PromptLabel
-@onready var _cancel_button: Button = $Margin/VBox/TargetingBar/CancelButton
-@onready var _button_row: HBoxContainer = $Margin/VBox/ButtonRow
+@onready var _button_grid: GridContainer = $Margin/VBox/ButtonGrid
+@onready var _bottom_tray: Control = $Margin/VBox/BottomTray
+@onready var _idle_hint_panel: PanelContainer = $Margin/VBox/BottomTray/IdleHintPanel
+
+@onready var _info_panel: PanelContainer = $Margin/VBox/BottomTray/InfoPanel
+@onready var _info_icon_badge: PanelContainer = $Margin/VBox/BottomTray/InfoPanel/Margin/HBox/IconBadge
+@onready var _info_icon_rect: TextureRect = $Margin/VBox/BottomTray/InfoPanel/Margin/HBox/IconBadge/Center/IconRect
+@onready var _info_title_label: Label = $Margin/VBox/BottomTray/InfoPanel/Margin/HBox/TextVBox/TitleLabel
+@onready var _info_desc_label: Label = $Margin/VBox/BottomTray/InfoPanel/Margin/HBox/TextVBox/DescLabel
+@onready var _info_earn_label: Label = $Margin/VBox/BottomTray/InfoPanel/Margin/HBox/TextVBox/EarnLabel
+@onready var _info_close_button: Button = $Margin/VBox/BottomTray/InfoPanel/Margin/HBox/CloseButton
+
+@onready var _targeting_panel: PanelContainer = $Margin/VBox/BottomTray/TargetingPanel
+@onready var _prompt_label: Label = $Margin/VBox/BottomTray/TargetingPanel/Margin/TargetingBar/PromptLabel
+@onready var _confirm_button: Button = $Margin/VBox/BottomTray/TargetingPanel/Margin/TargetingBar/ConfirmButton
+@onready var _cancel_button: Button = $Margin/VBox/BottomTray/TargetingPanel/Margin/TargetingBar/CancelButton
 
 var _buttons: Dictionary = {} # PowerupTypes.Type -> Button
+var _icon_rects: Dictionary = {} # PowerupTypes.Type -> TextureRect
+var _count_badges: Dictionary = {} # PowerupTypes.Type -> PanelContainer
+var _count_labels: Dictionary = {} # PowerupTypes.Type -> Label
+var _unlock_labels: Dictionary = {} # PowerupTypes.Type -> Label
+var _info_buttons: Dictionary = {} # PowerupTypes.Type -> Button
+var _info_icon_rects: Dictionary = {} # PowerupTypes.Type -> TextureRect
+
+var _has_active_info: bool = false
+var _active_info_type: PowerupTypes.Type = PowerupTypes.Type.UNDO
+var _is_targeting_state: bool = false
 
 
 func _ready() -> void:
@@ -19,20 +45,40 @@ func _ready() -> void:
 		"panel",
 		TileTheme.make_rounded_style(TileTheme.COLOR_DOCK_BG, 22, 2, TileTheme.COLOR_CARD_BORDER)
 	)
-	_style_cancel_button()
+	_idle_hint_panel.add_theme_stylebox_override(
+		"panel",
+		TileTheme.make_rounded_style(Color("#faefe4"), 16, 2, TileTheme.COLOR_CARD_BORDER)
+	)
+	_style_targeting_buttons()
+	_style_info_close_button()
+	_confirm_button.pressed.connect(func() -> void: confirm_pressed.emit())
 	_cancel_button.pressed.connect(func() -> void: cancel_pressed.emit())
+	_info_close_button.pressed.connect(hide_info)
 	_build_powerup_buttons()
-	_targeting_bar.visible = false
+	_sync_bottom_tray()
 
 
 func refresh(manager: PowerupManager, board: BoardModel, undo_history: UndoHistory, allow_interaction: bool) -> void:
 	if not is_node_ready():
 		return
 
-	var targeting := manager.is_targeting()
-	_targeting_bar.visible = targeting
-	if targeting:
+	_is_targeting_state = manager.is_targeting()
+	if _is_targeting_state:
 		_prompt_label.text = manager.get_status_prompt(board)
+		_confirm_button.visible = true
+		_confirm_button.disabled = (not allow_interaction) or (not manager.can_confirm_target())
+		_cancel_button.disabled = not allow_interaction
+		var active_accent := Color("#8f7a66")
+		for t in PowerupTypes.ALL_TYPES:
+			if int(t) == manager.active_type:
+				active_accent = PowerupTypes.get_accent_color(t)
+				break
+		_targeting_panel.add_theme_stylebox_override(
+			"panel",
+			TileTheme.make_rounded_style(Color("#fffaf5"), 16, 3, active_accent)
+		)
+
+	_sync_bottom_tray()
 
 	for p_type in PowerupTypes.ALL_TYPES:
 		var btn := _buttons.get(p_type) as Button
@@ -40,42 +86,230 @@ func refresh(manager: PowerupManager, board: BoardModel, undo_history: UndoHisto
 			continue
 
 		var count := manager.get_count(p_type)
-		var is_active := targeting and manager.active_type == int(p_type)
+		var is_active := _is_targeting_state and manager.active_type == int(p_type)
 		var usable := allow_interaction and (is_active or manager.can_activate(p_type, board, undo_history))
 
 		btn.disabled = not usable
-		btn.text = "%s\n(%d)" % [PowerupTypes.get_button_label(p_type), count]
-		_apply_button_style(btn, p_type, is_active)
+		var count_label := _count_labels.get(p_type) as Label
+		if count_label != null:
+			count_label.text = str(count)
+
+		_apply_button_style(btn, p_type, is_active, usable, count)
+		_apply_info_button_style(p_type, _has_active_info and _active_info_type == p_type)
 
 
 func set_prompt_override(message: String) -> void:
-	if is_node_ready() and _targeting_bar.visible:
+	if is_node_ready() and _is_targeting_state:
 		_prompt_label.text = message
+
+
+func show_info(p_type: PowerupTypes.Type) -> void:
+	if not is_node_ready():
+		return
+	_has_active_info = true
+	_active_info_type = p_type
+	var accent := PowerupTypes.get_accent_color(p_type)
+	_info_panel.add_theme_stylebox_override(
+		"panel",
+		TileTheme.make_rounded_style(Color("#fffaf5"), 16, 3, accent)
+	)
+	_info_icon_badge.add_theme_stylebox_override(
+		"panel",
+		TileTheme.make_rounded_style(accent, 14)
+	)
+	_info_icon_rect.texture = PowerupTypes.load_icon(p_type)
+	_info_icon_rect.modulate = Color("#fffaf5")
+	_info_title_label.text = PowerupTypes.get_display_name(p_type)
+	_info_title_label.add_theme_color_override("font_color", accent.darkened(0.12))
+	_info_desc_label.text = PowerupTypes.get_description(p_type)
+	_info_earn_label.text = PowerupTypes.get_earn_instruction(p_type)
+	_info_earn_label.add_theme_color_override("font_color", accent.darkened(0.15))
+	_sync_bottom_tray()
+
+	for t in PowerupTypes.ALL_TYPES:
+		_apply_info_button_style(t, _has_active_info and _active_info_type == t)
+	info_toggled.emit(p_type, true)
+
+
+func hide_info() -> void:
+	if not is_node_ready() or not _has_active_info:
+		return
+	var prev_type := _active_info_type
+	_has_active_info = false
+	_sync_bottom_tray()
+	for t in PowerupTypes.ALL_TYPES:
+		_apply_info_button_style(t, false)
+	info_toggled.emit(prev_type, false)
+
+
+func toggle_info(p_type: PowerupTypes.Type) -> void:
+	if _has_active_info and _active_info_type == p_type:
+		hide_info()
+	else:
+		show_info(p_type)
+
+
+func get_active_info_type() -> int:
+	return int(_active_info_type) if _has_active_info else -1
+
+
+func is_info_visible() -> bool:
+	return is_node_ready() and _info_panel.visible
+
+
+func is_targeting_panel_visible() -> bool:
+	return is_node_ready() and _targeting_panel.visible
+
+
+func get_info_earn_text() -> String:
+	return _info_earn_label.text if is_node_ready() else ""
 
 
 func get_powerup_button(p_type: PowerupTypes.Type) -> Button:
 	return _buttons.get(p_type) as Button
 
 
+func get_info_button(p_type: PowerupTypes.Type) -> Button:
+	return _info_buttons.get(p_type) as Button
+
+
+func get_confirm_button() -> Button:
+	return _confirm_button
+
+
+func get_powerup_icon_rect(p_type: PowerupTypes.Type) -> TextureRect:
+	return _icon_rects.get(p_type) as TextureRect
+
+
+func _sync_bottom_tray() -> void:
+	if not is_node_ready():
+		return
+	_info_panel.visible = _has_active_info
+	_targeting_panel.visible = (not _has_active_info) and _is_targeting_state
+	_idle_hint_panel.visible = (not _has_active_info) and (not _is_targeting_state)
+
+
 func _build_powerup_buttons() -> void:
-	for child in _button_row.get_children():
+	for child in _button_grid.get_children():
 		child.queue_free()
 	_buttons.clear()
+	_icon_rects.clear()
+	_count_badges.clear()
+	_count_labels.clear()
+	_unlock_labels.clear()
+	_info_buttons.clear()
+	_info_icon_rects.clear()
+
+	var info_tex := PowerupTypes.load_info_icon()
 
 	for p_type in PowerupTypes.ALL_TYPES:
+		var slot := HBoxContainer.new()
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.add_theme_constant_override("separation", 8)
+
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 118)
-		btn.add_theme_font_size_override("font_size", 24)
-		btn.add_theme_color_override("font_color", Color("#f9f6f2"))
-		btn.add_theme_color_override("font_disabled_color", Color(0.976471, 0.964706, 0.94902, 0.55))
-		btn.pressed.connect(func() -> void: powerup_pressed.emit(p_type))
-		_button_row.add_child(btn)
+		btn.custom_minimum_size = Vector2(0, 96)
+		btn.text = ""
+		btn.tooltip_text = "%s — %s (%s)" % [
+			PowerupTypes.get_display_name(p_type),
+			PowerupTypes.get_description(p_type),
+			PowerupTypes.get_earn_instruction(p_type),
+		]
+		btn.pressed.connect(_on_powerup_button_pressed.bind(p_type))
+
+		var icon_center := CenterContainer.new()
+		icon_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(icon_center)
+
+		var icon_rect := TextureRect.new()
+		icon_rect.custom_minimum_size = Vector2(54, 54)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_rect.texture = PowerupTypes.load_icon(p_type)
+		icon_center.add_child(icon_rect)
+
+		var badge := PanelContainer.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		badge.anchor_left = 1.0
+		badge.anchor_right = 1.0
+		badge.anchor_top = 0.0
+		badge.anchor_bottom = 0.0
+		badge.offset_left = -46.0
+		badge.offset_top = 8.0
+		badge.offset_right = -10.0
+		badge.offset_bottom = 38.0
+		btn.add_child(badge)
+
+		var count_lbl := Label.new()
+		count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		count_lbl.text = "0"
+		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		count_lbl.add_theme_font_size_override("font_size", 20)
+		badge.add_child(count_lbl)
+
+		var unlock_val := PowerupTypes.get_unlock_tile_value(p_type)
+		var unlock_lbl := Label.new()
+		unlock_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		unlock_lbl.text = str(unlock_val) if unlock_val > 0 else ""
+		unlock_lbl.anchor_left = 0.0
+		unlock_lbl.anchor_right = 0.0
+		unlock_lbl.anchor_top = 1.0
+		unlock_lbl.anchor_bottom = 1.0
+		unlock_lbl.offset_left = 10.0
+		unlock_lbl.offset_top = -28.0
+		unlock_lbl.offset_right = 76.0
+		unlock_lbl.offset_bottom = -6.0
+		unlock_lbl.add_theme_font_size_override("font_size", 16)
+		btn.add_child(unlock_lbl)
+
+		slot.add_child(btn)
+
+		var info_btn := Button.new()
+		info_btn.custom_minimum_size = Vector2(50, 50)
+		info_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info_btn.text = ""
+		info_btn.tooltip_text = "Info: %s" % PowerupTypes.get_display_name(p_type)
+		info_btn.pressed.connect(toggle_info.bind(p_type))
+
+		var info_center := CenterContainer.new()
+		info_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		info_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_btn.add_child(info_center)
+
+		var info_rect := TextureRect.new()
+		info_rect.custom_minimum_size = Vector2(26, 26)
+		info_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		info_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		info_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_rect.texture = info_tex
+		info_center.add_child(info_rect)
+
+		slot.add_child(info_btn)
+		_button_grid.add_child(slot)
+
 		_buttons[p_type] = btn
-		_apply_button_style(btn, p_type, false)
+		_icon_rects[p_type] = icon_rect
+		_count_badges[p_type] = badge
+		_count_labels[p_type] = count_lbl
+		_unlock_labels[p_type] = unlock_lbl
+		_info_buttons[p_type] = info_btn
+		_info_icon_rects[p_type] = info_rect
+
+		_apply_button_style(btn, p_type, false, false, 0)
+		_apply_info_button_style(p_type, false)
 
 
-func _apply_button_style(btn: Button, p_type: PowerupTypes.Type, is_active: bool) -> void:
+func _on_powerup_button_pressed(p_type: PowerupTypes.Type) -> void:
+	hide_info()
+	powerup_pressed.emit(p_type)
+
+
+func _apply_button_style(btn: Button, p_type: PowerupTypes.Type, is_active: bool, usable: bool, count: int) -> void:
 	var accent := PowerupTypes.get_accent_color(p_type)
 	var warm_white := Color("#fffaf5")
 	var base_color := accent if is_active else Color(
@@ -95,11 +329,6 @@ func _apply_button_style(btn: Button, p_type: PowerupTypes.Type, is_active: bool
 
 	var border_normal := accent.darkened(0.25) if is_active else accent
 	var border_hover := accent.darkened(0.20) if is_active else accent.darkened(0.12)
-	var text_col := TileTheme.COLOR_TEXT_LIGHT if is_active else TileTheme.COLOR_TEXT_DARK
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
-	btn.add_theme_color_override("font_disabled_color", Color(0.478431, 0.372549, 0.380392, 0.45))
 
 	btn.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(base_color, border_normal, 16, 6))
 	btn.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(hover_color, border_hover, 16, 6))
@@ -107,9 +336,90 @@ func _apply_button_style(btn: Button, p_type: PowerupTypes.Type, is_active: bool
 	btn.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(hover_color, border_hover, 16, 6))
 	btn.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(disabled_color, 16, 2, Color("#dcc7b8")))
 
+	var icon_rect := _icon_rects.get(p_type) as TextureRect
+	if icon_rect != null:
+		if is_active:
+			icon_rect.modulate = TileTheme.COLOR_TEXT_LIGHT
+		elif usable:
+			icon_rect.modulate = accent.darkened(0.12)
+		else:
+			icon_rect.modulate = Color(0.478431, 0.372549, 0.380392, 0.42)
 
-func _style_cancel_button() -> void:
-	_cancel_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(Color("#d94e5a"), Color("#a3303b"), 12, 4))
-	_cancel_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#e6626d"), Color("#b83945"), 12, 4))
-	_cancel_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#b83945"), Color("#87242e"), 12, 2))
-	_cancel_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#e6626d"), Color("#a3303b"), 12, 4))
+	var unlock_lbl := _unlock_labels.get(p_type) as Label
+	if unlock_lbl != null:
+		if is_active:
+			unlock_lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.96, 0.85))
+		elif usable:
+			unlock_lbl.add_theme_color_override("font_color", accent.darkened(0.15))
+		else:
+			unlock_lbl.add_theme_color_override("font_color", Color(0.478431, 0.372549, 0.380392, 0.58))
+
+	var badge := _count_badges.get(p_type) as PanelContainer
+	var count_lbl := _count_labels.get(p_type) as Label
+	if badge != null and count_lbl != null:
+		if is_active:
+			badge.add_theme_stylebox_override("panel", TileTheme.make_rounded_style(warm_white, 12))
+			count_lbl.add_theme_color_override("font_color", accent.darkened(0.15))
+		elif count > 0 and usable:
+			badge.add_theme_stylebox_override("panel", TileTheme.make_rounded_style(accent, 12))
+			count_lbl.add_theme_color_override("font_color", warm_white)
+		else:
+			badge.add_theme_stylebox_override("panel", TileTheme.make_rounded_style(Color("#dcc7b8"), 12))
+			count_lbl.add_theme_color_override("font_color", Color(0.478431, 0.372549, 0.380392, 0.72))
+
+
+func _apply_info_button_style(p_type: PowerupTypes.Type, is_open: bool) -> void:
+	var info_btn := _info_buttons.get(p_type) as Button
+	var info_rect := _info_icon_rects.get(p_type) as TextureRect
+	if info_btn == null:
+		return
+
+	var accent := PowerupTypes.get_accent_color(p_type)
+	var warm_white := Color("#fffaf5")
+	if is_open:
+		info_btn.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(accent, accent.darkened(0.25), 25, 4))
+		info_btn.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(accent.lightened(0.08), accent.darkened(0.20), 25, 4))
+		info_btn.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(accent.darkened(0.15), accent.darkened(0.30), 25, 2))
+		info_btn.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(accent.lightened(0.08), accent.darkened(0.20), 25, 4))
+		if info_rect != null:
+			info_rect.modulate = warm_white
+	else:
+		var bg := Color("#faefe4")
+		var hover_bg := Color(
+			lerpf(warm_white.r, accent.r, 0.16),
+			lerpf(warm_white.g, accent.g, 0.16),
+			lerpf(warm_white.b, accent.b, 0.16),
+			1.0
+		)
+		info_btn.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(bg, TileTheme.COLOR_CARD_BORDER, 25, 4))
+		info_btn.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(hover_bg, accent, 25, 4))
+		info_btn.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(accent, accent.darkened(0.25), 25, 2))
+		info_btn.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(hover_bg, accent, 25, 4))
+		if info_rect != null:
+			info_rect.modulate = TileTheme.COLOR_TEXT_MUTED
+
+
+func _style_targeting_buttons() -> void:
+	_confirm_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(Color("#3d9970"), Color("#296b4e"), 14, 5))
+	_confirm_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#4bad81"), Color("#327d5b"), 14, 5))
+	_confirm_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#2f7a58"), Color("#20543d"), 14, 2))
+	_confirm_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#4bad81"), Color("#296b4e"), 14, 5))
+	_confirm_button.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(Color("#e6d5c7"), 14, 2, Color("#d4bfb0")))
+	_confirm_button.add_theme_color_override("font_color", Color.WHITE)
+	_confirm_button.add_theme_color_override("font_disabled_color", Color(0.478431, 0.372549, 0.380392, 0.55))
+
+	_cancel_button.add_theme_stylebox_override("normal", TileTheme.make_beveled_button_style(Color("#d94e5a"), Color("#a3303b"), 14, 5))
+	_cancel_button.add_theme_stylebox_override("hover", TileTheme.make_beveled_button_style(Color("#e6626d"), Color("#b83945"), 14, 5))
+	_cancel_button.add_theme_stylebox_override("pressed", TileTheme.make_beveled_button_style(Color("#b83945"), Color("#87242e"), 14, 2))
+	_cancel_button.add_theme_stylebox_override("focus", TileTheme.make_beveled_button_style(Color("#e6626d"), Color("#a3303b"), 14, 5))
+	_cancel_button.add_theme_stylebox_override("disabled", TileTheme.make_rounded_style(Color("#e6d5c7"), 14, 2, Color("#d4bfb0")))
+
+
+func _style_info_close_button() -> void:
+	_info_close_button.add_theme_stylebox_override("normal", TileTheme.make_rounded_style(Color("#f3e5d8"), 12, 2, TileTheme.COLOR_CARD_BORDER))
+	_info_close_button.add_theme_stylebox_override("hover", TileTheme.make_rounded_style(Color("#e8d3c1"), 12, 2, TileTheme.COLOR_TEXT_MUTED))
+	_info_close_button.add_theme_stylebox_override("pressed", TileTheme.make_rounded_style(Color("#d9bfaa"), 12, 2, TileTheme.COLOR_TEXT_MUTED))
+	_info_close_button.add_theme_stylebox_override("focus", TileTheme.make_rounded_style(Color("#e8d3c1"), 12, 2, TileTheme.COLOR_TEXT_MUTED))
+	_info_close_button.add_theme_color_override("font_color", TileTheme.COLOR_TEXT_DARK)
+	_info_close_button.add_theme_color_override("font_hover_color", TileTheme.COLOR_TEXT_DARK)
+	_info_close_button.add_theme_color_override("font_pressed_color", TileTheme.COLOR_TEXT_DARK)

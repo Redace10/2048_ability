@@ -196,6 +196,97 @@ func is_col_empty(col: int) -> bool:
 	return true
 
 
+func is_square_2x2_valid(top_row: int, left_col: int) -> bool:
+	return top_row >= 0 and top_row <= GRID_SIZE - 2 and left_col >= 0 and left_col <= GRID_SIZE - 2
+
+
+func get_square_2x2_cells(top_row: int, left_col: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if not is_square_2x2_valid(top_row, left_col):
+		return cells
+	for r in range(top_row, top_row + 2):
+		for c in range(left_col, left_col + 2):
+			cells.append(Vector2i(c, r))
+	return cells
+
+
+func is_square_2x2_empty(top_row: int, left_col: int) -> bool:
+	if not is_square_2x2_valid(top_row, left_col):
+		return true
+	for r in range(top_row, top_row + 2):
+		for c in range(left_col, left_col + 2):
+			if grid[r][c] != null:
+				return false
+	return true
+
+
+func get_square_2x2_tile_ids(top_row: int, left_col: int) -> Array[int]:
+	var ids: Array[int] = []
+	if not is_square_2x2_valid(top_row, left_col):
+		return ids
+	for r in range(top_row, top_row + 2):
+		for c in range(left_col, left_col + 2):
+			var tile := grid[r][c] as BoardTile
+			if tile != null:
+				ids.append(tile.id)
+	return ids
+
+
+func swap_tiles(row_a: int, col_a: int, row_b: int, col_b: int) -> Dictionary:
+	if not is_valid_cell(row_a, col_a) or not is_valid_cell(row_b, col_b):
+		return {"applied": false, "movements": []}
+	if row_a == row_b and col_a == col_b:
+		return {"applied": false, "movements": []}
+
+	var tile_a := grid[row_a][col_a] as BoardTile
+	var tile_b := grid[row_b][col_b] as BoardTile
+	if tile_a == null or tile_b == null:
+		return {"applied": false, "movements": []}
+
+	grid[row_a][col_a] = tile_b
+	grid[row_b][col_b] = tile_a
+	tile_a.row = row_b
+	tile_a.col = col_b
+	tile_b.row = row_a
+	tile_b.col = col_a
+
+	var movements: Array[Dictionary] = [
+		{
+			"tile_id": tile_a.id,
+			"from": Vector2i(col_a, row_a),
+			"to": Vector2i(col_b, row_b),
+			"value": tile_a.value,
+		},
+		{
+			"tile_id": tile_b.id,
+			"from": Vector2i(col_b, row_b),
+			"to": Vector2i(col_a, row_a),
+			"value": tile_b.value,
+		},
+	]
+	return {"applied": true, "movements": movements}
+
+
+func delete_square_2x2(top_row: int, left_col: int, spawn_if_empty: bool = true) -> Dictionary:
+	if not is_square_2x2_valid(top_row, left_col) or is_square_2x2_empty(top_row, left_col):
+		return {"applied": false, "removed_ids": [], "spawned_tile": null}
+
+	var removed_ids: Array[int] = []
+	for r in range(top_row, top_row + 2):
+		for c in range(left_col, left_col + 2):
+			var tile := grid[r][c] as BoardTile
+			if tile != null:
+				removed_ids.append(tile.id)
+				grid[r][c] = null
+
+	var spawned: BoardTile = null
+	if spawn_if_empty and get_all_tiles().is_empty():
+		spawned = spawn_random_tile()
+
+	recalculate_highest_tile()
+	return {"applied": true, "removed_ids": removed_ids, "spawned_tile": spawned}
+
+
 func swap_rows(row_a: int, row_b: int) -> Dictionary:
 	if row_a < 0 or row_a >= GRID_SIZE or row_b < 0 or row_b >= GRID_SIZE:
 		return {"applied": false, "movements": []}

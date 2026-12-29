@@ -2,12 +2,13 @@
 
 A 2048 puzzle game with tactical powerups, milestone progression, and a rewarded-ad revive system, built in **Godot 4.8** (GDScript).
 
-## Planned Powerups
-- **Undo** — Revert the last move/action.
-- **Swap Rows** — Exchange any two rows on the board.
-- **Delete Value X** — Remove all tiles matching a chosen number.
-- **Delete Row / Col** — Clear an entire row or column.
-- **Move Tile** — Relocate any tile to an empty cell.
+## Powerups
+- **Undo** — Revert the last move or powerup action (`+1` each time you combine into **128**).
+- **Swap Tiles** — Swap the positions of any two tiles on the board (`+1` each time you combine into **256**).
+- **Move Tile** — Relocate any tile to an empty spot (`+1` each time you combine into **256**).
+- **Delete Number** — Remove all tiles matching a chosen number (`+1` each time you combine into **512**).
+- **Clear Row / Col** — Clear an entire row or column (`+1` each time you combine into **512**).
+- **Clear 2×2 Square** — Remove all tiles inside any 2×2 square area on the board (`+1` each time you combine into **512**).
 - **Game Over Revive (Rewarded Ad)** — Undo recent move(s) and grant `+1` of every powerup.
 
 ## Project Structure

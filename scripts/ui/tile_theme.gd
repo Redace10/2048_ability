@@ -37,6 +37,12 @@ const TILE_COLORS := {
 	512: Color("#4f4478"),
 	1024: Color("#2e6f7e"),
 	2048: Color("#f5b82e"),
+	4096: Color("#2f9e6f"),
+	8192: Color("#1d6fa5"),
+	16384: Color("#a8551f"),
+	32768: Color("#1b4d3e"),
+	65536: Color("#232d54"),
+	131072: Color("#2c1e22"),
 }
 const SUPER_TILE_COLOR := Color("#2c1e22")
 const SUPER_TILE_BORDER := Color("#f5b82e")
@@ -45,13 +51,18 @@ const SUPER_TILE_BORDER := Color("#f5b82e")
 static func get_tile_bg_color(value: int) -> Color:
 	if TILE_COLORS.has(value):
 		return TILE_COLORS[value]
+	if value > 131072:
+		# Deterministic distinct dark jewel tone for any theoretical tile beyond 131072.
+		var steps := int(round(log(float(value) / 131072.0) / log(2.0)))
+		var hue := fposmod(0.08 + float(steps) * 0.27, 1.0)
+		return Color.from_hsv(hue, 0.52, 0.26, 1.0)
 	return SUPER_TILE_COLOR
 
 
 static func get_tile_text_color(value: int) -> Color:
 	if value <= 8 or value == 2048:
 		return COLOR_TEXT_DARK
-	if value > 2048:
+	if value >= 32768:
 		return Color("#fde08d")
 	return COLOR_TEXT_LIGHT
 
@@ -63,8 +74,10 @@ static func get_tile_font_size(value: int) -> int:
 		return 70
 	elif value < 10000:
 		return 56
-	else:
+	elif value < 100000:
 		return 44
+	else:
+		return 38
 
 
 static func make_tile_style(value: int) -> StyleBoxFlat:
@@ -73,12 +86,19 @@ static func make_tile_style(value: int) -> StyleBoxFlat:
 	style.bg_color = bg
 	style.set_corner_radius_all(18)
 
-	if value > 2048:
+	if value >= 131072:
 		style.set_border_width_all(4)
 		style.border_width_bottom = 8
 		style.border_color = SUPER_TILE_BORDER
-		style.shadow_color = Color(0.960784, 0.721569, 0.180392, 0.40)
-		style.shadow_size = 14
+		style.shadow_color = Color(0.960784, 0.721569, 0.180392, 0.45)
+		style.shadow_size = 16
+		style.shadow_offset = Vector2(0, 4)
+	elif value > 2048:
+		style.set_border_width_all(3)
+		style.border_width_bottom = 8
+		style.border_color = SUPER_TILE_BORDER if value >= 32768 else bg.darkened(0.28)
+		style.shadow_color = Color(0.960784, 0.721569, 0.180392, 0.30 if value >= 32768 else 0.18)
+		style.shadow_size = 12 if value >= 32768 else 8
 		style.shadow_offset = Vector2(0, 4)
 	elif value == 2048:
 		style.set_border_width_all(3)
